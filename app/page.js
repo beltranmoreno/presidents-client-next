@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import Card from "@/components/cards/Card";
 import Ladder from "@/components/ui/Ladder";
+import AccountChip from "@/components/account/AccountChip";
 
 const HERO_CARDS = [
   { rank: "3", suit: "Clubs" },
@@ -78,7 +79,11 @@ const HomePage = () => {
           style={{ background: "radial-gradient(ellipse, rgb(var(--felt)) 0%, transparent 70%)" }}
         />
 
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center px-6 pt-14 pb-16 sm:pt-20">
+        <div className="relative mx-auto flex max-w-3xl justify-end px-4 pt-4">
+          <AccountChip />
+        </div>
+
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center px-6 pt-6 pb-16 sm:pt-10">
           <HeroHand />
 
           <motion.div {...fadeUp(0.6)} className="mt-10 px-4">

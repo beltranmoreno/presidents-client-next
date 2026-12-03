@@ -13,6 +13,7 @@ import CopyButton from "@/components/buttons/CopyButton";
 import GameOverScreen from "@/components/GameOverScreen";
 import NavBar from "@/components/nav/NavBar";
 import ShareGame from "@/components/share/ShareGame";
+import InviteFriends from "@/components/account/InviteFriends";
 
 const RANK_LABEL = { Ace: "A", King: "K", Queen: "Q", Jack: "J" };
 
@@ -268,6 +269,7 @@ const Game = () => {
             </AnimatePresence>
           </div>
           <ShareGame link={shareLink} />
+          <InviteFriends />
         </div>
       </div>
     );

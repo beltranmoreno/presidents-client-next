@@ -5,11 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import socket from "@/utils/socket";
+import { useAccount } from "@/components/account/AccountProvider";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import { ErrorNote, Field, Panel, inputClass, primaryButtonClass } from "@/components/ui/controls";
 
 const JoinGame = () => {
   const [name, setName] = useState("");
+  // Use the account's username as the default nickname.
+  const { user } = useAccount() || {};
+  useEffect(() => {
+    if (user && !user.isGuest && user.username) setName((n) => n || user.username);
+  }, [user]);
   const [gameCode, setGameCode] = useState("");
   const [fromLink, setFromLink] = useState(false);
   const [error, setError] = useState("");

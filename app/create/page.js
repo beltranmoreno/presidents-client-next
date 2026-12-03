@@ -1,5 +1,6 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useAccount } from "@/components/account/AccountProvider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -75,6 +76,11 @@ const SeatPreview = ({ numPlayers, numBots, name }) => {
 
 const CreateGame = () => {
   const [name, setName] = useState("");
+  // Use the account's username as the default nickname.
+  const { user } = useAccount() || {};
+  useEffect(() => {
+    if (user && !user.isGuest && user.username) setName((n) => n || user.username);
+  }, [user]);
   const [numPlayers, setNumPlayers] = useState(4);
   const [numBots, setNumBots] = useState(0);
   const [botDifficulty, setBotDifficulty] = useState("medium");
