@@ -1,54 +1,43 @@
-// src/components/JoinGame.js
 "use client";
 
 import React, { useState, useEffect } from "react";
-import socket from "@/utils/socket"; // Adjust the path based on your project structure
+import socket from "@/utils/socket";
 import { useRouter } from "next/navigation";
 
 const JoinGame = () => {
   const [name, setName] = useState("");
   const [gameCode, setGameCode] = useState("");
-  const [errorMessage, setErrorMessage] = useState({
-    error: false,
-    message: "Oh no! We have encountered an error.",
-  });
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
-  // Extract gameCode from URL query parameters and set it in state
+  // Prefill the game code from a shared link (?gameCode=XXXXXX).
   useEffect(() => {
-    // Check if the window object is available to avoid SSR issues
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const codeFromURL = params.get("gameCode"); // Extracts the 'gameCode' parameter
-      if (codeFromURL) {
-        setGameCode(codeFromURL); // Sets the game code in the input field
-      }
-    }
+    const params = new URLSearchParams(window.location.search);
+    const codeFromURL = params.get("gameCode");
+    if (codeFromURL) setGameCode(codeFromURL.toUpperCase());
   }, []);
 
   const handleJoinGame = (e) => {
     e.preventDefault();
+    setSubmitting(true);
+    setError("");
+    if (!socket.connected) socket.connect();
 
-    // Check if the code is running in the browser before using sessionStorage
-    if (typeof window !== "undefined") {
-      if (!socket.connected) {
-        socket.connect();
-      }
-
-      // Emit 'joinGame' event to the server
-      socket.emit("joinGame", { name, gameCode }, (response) => {
-        console.log("response", response);
-        if (response.error) {
-          setErrorMessage({ error: true, message: response.error });
-        } else {
-          // Store playerName and gameCode in sessionStorage
-          sessionStorage.setItem("playerName", name);
-          sessionStorage.setItem("gameCode", gameCode);
-          sessionStorage.setItem("playerId", response.playerId);
-          router.push("/game");
+    socket.emit(
+      "joinGame",
+      { name: name.trim(), gameCode: gameCode.trim().toUpperCase() },
+      (response) => {
+        setSubmitting(false);
+        if (!response || response.error) {
+          setError(response?.error || "Could not join the game.");
+          return;
         }
-      });
-    }
+        sessionStorage.setItem("gameCode", response.gameCode);
+        sessionStorage.setItem("playerId", response.playerId);
+        router.push("/game");
+      }
+    );
   };
 
   return (
@@ -62,6 +51,7 @@ const JoinGame = () => {
               type="text"
               placeholder="eg. Jimmy"
               required
+              maxLength={20}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -74,20 +64,21 @@ const JoinGame = () => {
               placeholder="eg. 672ACD"
               required
               value={gameCode}
-              onChange={(e) => setGameCode(e.target.value)}
-              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(e) => setGameCode(e.target.value.toUpperCase())}
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          {errorMessage.error && errorMessage.message && (
+          {error && (
             <div className="mb-4 px-4 py-2 bg-red-200 text-red-800 rounded">
-              <p>{errorMessage.message}</p>
+              <p>{error}</p>
             </div>
           )}
           <button
             type="submit"
-            className="w-full mt-4 px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors duration-200"
+            disabled={submitting}
+            className="w-full mt-4 px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors duration-200 disabled:opacity-50"
           >
-            Join Game
+            {submitting ? "Joining..." : "Join Game"}
           </button>
         </form>
       </div>

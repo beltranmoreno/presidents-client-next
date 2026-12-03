@@ -18,7 +18,7 @@ const NavBar = ({copyButton, connectionStatus}) => {
 
           <CopyButton
             copied={copyButton.copied}
-            onClick={copyButton.handleCopyGameCode}
+            onClick={copyButton.onClick}
             text={copyButton.text}
           ></CopyButton>
         </div>
