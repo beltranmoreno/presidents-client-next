@@ -4,14 +4,15 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import socket from "@/utils/socket";
 import { cardKey, isTwoOfHearts, rankValue } from "@/utils/rules";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Card from "@/components/cards/Card";
 import Player from "@/components/players/Player";
+import Table from "@/components/table/Table";
+import Hand from "@/components/hand/Hand";
 import CopyButton from "@/components/buttons/CopyButton";
 import GameOverScreen from "@/components/GameOverScreen";
 import NavBar from "@/components/nav/NavBar";
-import SetSize from "@/components/cards/SetSize";
 import ShareGame from "@/components/share/ShareGame";
-import TurnTimer from "@/components/timer/TurnTimer";
 
 const RANK_LABEL = { Ace: "A", King: "K", Queen: "Q", Jack: "J" };
 
@@ -50,6 +51,7 @@ const Game = () => {
   const [playError, setPlayError] = useState("");
   const [toasts, setToasts] = useState([]);
   const [skippedId, setSkippedId] = useState(null);
+  const [clearBurst, setClearBurst] = useState(null);
   const [copied, setCopied] = useState(false);
   const [connection, setConnection] = useState({ conStatus: "connecting", message: "Connecting..." });
   const toastId = useRef(0);
@@ -98,6 +100,7 @@ const Game = () => {
         setSkippedId(event.playerId);
         setTimeout(() => setSkippedId((id) => (id === event.playerId ? null : id)), 2500);
       }
+      if (event.type === "clear") setClearBurst({ id: Date.now(), playerId: event.playerId });
       if (event.type === "round_start") {
         setSelected([]);
         setPlayError("");
@@ -121,6 +124,18 @@ const Game = () => {
       socket.off("gameEvent", onEvent);
     };
   }, [router, pushToast]);
+
+  // Nudge the player when their turn comes up: tab title + a short buzz on phones.
+  const isMyTurn = !!gameState && gameState.currentPlayerId === gameState.myPlayerId && gameState.phase !== "exchange";
+  useEffect(() => {
+    if (!isMyTurn) return;
+    navigator.vibrate?.(40);
+    const prev = document.title;
+    document.title = "Your turn · Presidents";
+    return () => {
+      document.title = prev;
+    };
+  }, [isMyTurn]);
 
   const toggleCard = (key) => {
     setPlayError("");
@@ -188,7 +203,7 @@ const Game = () => {
 
   if (!gameState) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
+      <div className="flex flex-col items-center justify-center min-h-screen bg-bg text-fg-muted">
         <p>{connection.conStatus === "error" ? connection.message : "Loading game..."}</p>
       </div>
     );
@@ -198,18 +213,29 @@ const Game = () => {
 
   if (!gameState.gameStarted) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 space-y-4 px-6">
+      <div className="flex flex-col items-center justify-center min-h-screen bg-bg space-y-4 px-6">
         <div className="max-w-4xl w-full flex flex-col justify-start items-center my-2 mx-2">
           <h2 className="text-2xl font-semibold text-center mb-6">Waiting for players to join...</h2>
           <CopyButton copied={copied} onClick={handleCopyGameCode} text={gameCode} />
-          <div className="w-full bg-gray-300 h-0.5 my-4"></div>
-          <p>
+          <div className="w-full bg-border h-px my-4"></div>
+          <p className="text-fg-muted">
             Players Connected: {gameState.numPlayersConnected} / {gameState.numPlayersExpected}
           </p>
           <div className="mt-4 grid grid-cols-2 w-full gap-4">
-            {gameState.players.map((p) => (
-              <Player key={p.id} player={p} iAmPlayer={p.id === myPlayerId} />
-            ))}
+            <AnimatePresence>
+              {gameState.players.map((p) => (
+                <motion.div
+                  key={p.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.8, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                >
+                  <Player player={p} iAmPlayer={p.id === myPlayerId} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
           <ShareGame link={shareLink} />
         </div>
@@ -242,165 +268,215 @@ const Game = () => {
   );
   const label = (cards) =>
     Array.isArray(cards) ? cards.map((c) => `${RANK_LABEL[c.rank] || c.rank}${{ Hearts: "♥", Diamonds: "♦", Clubs: "♣", Spades: "♠" }[c.suit]}`).join(" ") : "";
+  const handActive = (myTurn && !exchanging) || (exchanging && pending);
+
+  const waitingText = exchanging ? (
+    <>
+      Waiting for{" "}
+      <span className="font-semibold text-fg">
+        {gameState.exchanges.filter((e) => e.returned === null).map((e) => e.to.name).join(" and ")}
+      </span>{" "}
+      to choose cards.
+    </>
+  ) : me?.finished ? (
+    <>
+      You&apos;re out: <span className="font-semibold text-fg">{me.finished.title}</span>! Waiting for the round to finish.
+    </>
+  ) : (
+    <>
+      Waiting for <span className="font-semibold text-fg">{gameState.currentPlayer?.name}</span>…
+    </>
+  );
 
   return (
-    <>
-      <NavBar
-        copyButton={{ copied, onClick: handleCopyGameCode, text: gameCode }}
-        connectionStatus={connection}
-      />
-      <div className="flex items-start justify-center min-h-screen bg-gray-100">
-        <div className="max-w-4xl w-full flex flex-col justify-start items-center my-2 mx-2">
-          <div className="mb-4 w-full">
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:space-x-4">
-              {gameState.players.map((p) => (
-                <Player
-                  key={p.id}
-                  player={p}
-                  currentPlayer={gameState.currentPlayerId === p.id}
-                  iAmPlayer={myPlayerId === p.id}
-                  skipped={skippedId === p.id}
-                  gameStarted
-                />
-              ))}
-            </div>
-          </div>
+    <MotionConfig reducedMotion="user">
+      {/* One screen tall: bar, table (fills what's left), then the hand dock. */}
+      <div className="flex h-[100dvh] flex-col overflow-hidden bg-bg">
+        <NavBar
+          copyButton={{ copied, onClick: handleCopyGameCode, text: gameCode }}
+          connectionStatus={connection}
+        />
 
-          {myExchange && (
-            <div className="w-full mb-2 px-4 py-2 bg-blue-50 text-blue-900 rounded text-sm">
-              {myExchange.to.id === myPlayerId
-                ? `${myExchange.from.name} (${myExchange.from.title}) gave you ${label(myExchange.given)}` +
-                  (myExchange.returned ? `; you gave back ${label(myExchange.returned)}.` : ".")
-                : `You gave ${label(myExchange.given)} to ${myExchange.to.name} (${myExchange.to.title})` +
-                  (myExchange.returned
-                    ? ` and received ${label(myExchange.returned)}.`
-                    : `. Waiting for them to choose ${myExchange.count} card${myExchange.count > 1 ? "s" : ""} for you.`)}
-            </div>
-          )}
+        <div className="relative mx-auto w-full max-w-4xl min-h-0 flex-1">
+          <AnimatePresence>
+            {myExchange && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="absolute inset-x-3 top-2 z-20 rounded-lg bg-primary-soft px-3 py-2 text-center text-xs text-primary-soft-fg shadow sm:text-sm"
+              >
+                {myExchange.to.id === myPlayerId
+                  ? `${myExchange.from.name} (${myExchange.from.title}) gave you ${label(myExchange.given)}` +
+                    (myExchange.returned ? `; you gave back ${label(myExchange.returned)}.` : ".")
+                  : `You gave ${label(myExchange.given)} to ${myExchange.to.name} (${myExchange.to.title})` +
+                    (myExchange.returned
+                      ? ` and received ${label(myExchange.returned)}.`
+                      : `. Waiting for them to choose ${myExchange.count} card${myExchange.count > 1 ? "s" : ""} for you.`)}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <div className="w-full sm:grid sm:grid-cols-2 sm:gap-4 my-4 mx-4 border rounded-lg">
-            <div className="my-8 flex flex-col items-center">
-              {gameState.lastPlayedCards.length > 0 ? (
-                <>
-                  <div className="flex flex-wrap justify-center">
-                    {gameState.lastPlayedCards.map((card) => (
-                      <Card key={cardKey(card)} rank={card.rank} suit={card.suit} selected={false} onClick={() => {}} />
-                    ))}
-                  </div>
-                  <p className="text-sm text-gray-600">played by {gameState.lastPlayedBy?.name}</p>
-                </>
-              ) : (
-                <div className="flex justify-center items-center h-28 border rounded-lg m-1 bg-white px-4">
-                  <p>
-                    {exchanging
-                      ? "Card exchange in progress..."
-                      : `New trick: ${gameState.currentPlayer?.name} leads.`}
-                  </p>
-                </div>
+          <Table
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            skippedId={skippedId}
+            clearBurst={clearBurst}
+            myTurn={myTurn}
+          />
+
+          {/* Errors float over the bottom of the table so nothing shifts. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center px-4">
+            <AnimatePresence>
+              {playError && (
+                <motion.div
+                  key={playError}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0, x: [0, -8, 8, -5, 5, 0] }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{ duration: 0.4 }}
+                  className="rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger-soft-fg shadow-lg"
+                >
+                  {playError}
+                </motion.div>
               )}
-            </div>
-            <div className="my-8 flex justify-center space-x-2">
-              <SetSize setSize={gameState.cardsToPlay || "–"} />
-              <TurnTimer deadline={gameState.turnDeadline} isPlayerTurn={myTurn} />
-            </div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Hand dock */}
+        <div className="relative mx-auto w-full max-w-4xl shrink-0 px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:px-4">
+          <AnimatePresence>
+            {handActive && (
+              <motion.div
+                key="glow"
+                className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-t-3xl border-2 border-b-0 border-primary/60 bg-primary/5 sm:inset-x-2"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* Status */}
+          <div className="relative flex min-h-9 flex-col items-center justify-center gap-0.5 pt-2 text-center">
+            <AnimatePresence mode="wait" initial={false}>
+              {handActive ? (
+                <motion.div
+                  key="mine"
+                  initial={{ opacity: 0, y: 12, scale: 0.8 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.9 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                  className="flex flex-col items-center gap-0.5"
+                >
+                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-fg shadow-lg shadow-primary/30 sm:text-sm">
+                    {exchanging ? "Choose cards to give" : "Your turn"}
+                  </span>
+                  <span className="px-2 text-xs text-fg-muted">
+                    {exchanging
+                      ? `Pick ${pending.count} card${pending.count > 1 ? "s" : ""} for ${pending.to.name} (${pending.to.title}).`
+                      : describeRequirement(gameState)}
+                  </span>
+                </motion.div>
+              ) : (
+                <motion.p
+                  key={`wait-${gameState.currentPlayerId}-${exchanging}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="text-sm text-fg-muted"
+                >
+                  {waitingText}
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Player's hand */}
-          <div className="my-4 flex justify-center w-full md:justify-start">
+          {/* Cards */}
+          <div className="relative">
             {gameState.myHand.length > 0 ? (
-              <div className="flex flex-wrap md:-space-x-10 justify-center md:justify-start">
-                {gameState.myHand.map((card, index) => {
-                  const key = cardKey(card);
-                  return (
-                    <div key={key} className={`relative ${index % 6 === 0 ? "" : "-ml-8"} md:m-0`}>
-                      <Card
-                        rank={card.rank}
-                        suit={card.suit}
-                        selected={selected.includes(key)}
-                        onClick={() => toggleCard(key)}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <Hand cards={gameState.myHand} selected={selected} onToggle={toggleCard} round={gameState.round} />
             ) : (
-              <h3 className="text-lg font-semibold">
-                You&apos;re out{me?.finished ? `: ${me.finished.title}` : ""}! Waiting for the round to finish.
-              </h3>
+              <div className="flex h-24 items-center justify-center text-fg-muted sm:h-28">No cards left.</div>
             )}
           </div>
 
-          {/* Event toasts */}
-          <div className="fixed top-2 right-2 space-y-2 z-10">
-            {toasts.map((t) => (
-              <div key={t.id} className="px-4 py-2 bg-yellow-200 text-yellow-800 rounded shadow">
-                {t.message}
-              </div>
-            ))}
-          </div>
-
-          {playError ? (
-            <div className="mb-4 px-4 sm:h-12 flex items-center bg-red-200 text-red-800 rounded">
-              <p>{playError}</p>
-            </div>
-          ) : (
-            <div className="mb-4 sm:h-12"></div>
-          )}
-
-          {exchanging ? (
-            pending ? (
-              <div className="flex flex-col items-center mb-4">
-                <p className="mb-3 text-sm text-gray-600 text-center px-4">
-                  Choose {pending.count} card{pending.count > 1 ? "s" : ""} to give to {pending.to.name} ({pending.to.title}).
-                </p>
-                <button
+          {/* Actions (height reserved so the hand doesn't jump) */}
+          <div className="relative flex h-14 items-center justify-center gap-3">
+            <AnimatePresence mode="wait" initial={false}>
+              {exchanging && pending ? (
+                <motion.button
+                  key="give"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 16 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={giveExchangeCards}
                   disabled={selected.length !== pending.count}
-                  className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition disabled:opacity-50"
+                  className="rounded-xl bg-primary px-6 py-2.5 font-semibold text-primary-fg transition-colors hover:bg-primary-hover disabled:opacity-50"
                 >
-                  Give {pending.count === 1 ? "Card" : "Cards"}
-                </button>
-              </div>
-            ) : (
-              <p className="mb-4 text-lg px-6 py-3 text-center">
-                Waiting for{" "}
-                <span className="font-semibold">
-                  {gameState.exchanges.filter((e) => e.returned === null).map((e) => e.to.name).join(" and ")}
-                </span>{" "}
-                to choose cards for the exchange.
-              </p>
-            )
-          ) : myTurn ? (
-            <div className="flex flex-col items-center mb-4">
-              <p className="mb-3 text-sm text-gray-600 text-center px-4">{describeRequirement(gameState)}</p>
-              <div className="flex space-x-4">
-                <button
-                  onClick={playSelectedCards}
-                  disabled={selected.length === 0}
-                  className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition disabled:opacity-50"
+                  Give {pending.count === 1 ? "card" : "cards"}
+                </motion.button>
+              ) : !exchanging && myTurn ? (
+                <motion.div
+                  key="turn"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 16 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 28 }}
+                  className="flex gap-3"
                 >
-                  {selected.length > 1 ? "Play Cards" : "Play Card"}
-                </button>
-                <button
-                  onClick={passTurn}
-                  disabled={gameState.isLeading}
-                  title={gameState.isLeading ? "The leader must play" : undefined}
-                  className="px-6 py-3 text-blue-600 rounded-lg hover:bg-blue-100 transition outline outline-blue-600 outline-2 disabled:opacity-40"
-                >
-                  Pass
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="mb-4 text-lg px-6 py-3">
-              Waiting for <span className="font-semibold">{gameState.currentPlayer?.name}</span> to make a move.
-            </p>
-          )}
-
-          {connection.conStatus === "error" && <p className="text-red-600">{connection.message}</p>}
+                  <motion.button
+                    whileTap={{ scale: 0.94 }}
+                    onClick={playSelectedCards}
+                    disabled={selected.length === 0}
+                    className="min-w-32 rounded-xl bg-primary px-6 py-2.5 font-semibold text-primary-fg shadow-lg shadow-primary/25 transition-colors hover:bg-primary-hover disabled:opacity-50 disabled:shadow-none"
+                  >
+                    {selected.length > 1 ? `Play ${selected.length} cards` : "Play card"}
+                  </motion.button>
+                  <motion.button
+                    whileTap={{ scale: 0.94 }}
+                    onClick={passTurn}
+                    disabled={gameState.isLeading}
+                    title={gameState.isLeading ? "The leader must play" : undefined}
+                    className="rounded-xl px-6 py-2.5 font-semibold text-primary-text outline outline-2 outline-primary-text transition-colors hover:bg-primary-soft disabled:opacity-40"
+                  >
+                    Pass
+                  </motion.button>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
         </div>
+
+        {/* Event toasts */}
+        <div className="fixed right-2 top-14 z-30 w-72 max-w-[calc(100vw-1rem)] space-y-2">
+          <AnimatePresence initial={false}>
+            {toasts.map((t) => (
+              <motion.div
+                key={t.id}
+                layout
+                initial={{ opacity: 0, x: 60, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 60 }}
+                transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                className="rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning-soft-fg shadow-lg"
+              >
+                {t.message}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+
+        {connection.conStatus === "error" && (
+          <p className="fixed inset-x-0 top-12 z-30 bg-danger-soft py-1 text-center text-xs text-danger-soft-fg">
+            {connection.message}
+          </p>
+        )}
       </div>
-    </>
+    </MotionConfig>
   );
 };
 

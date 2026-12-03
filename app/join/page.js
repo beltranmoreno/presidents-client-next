@@ -1,21 +1,33 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import socket from "@/utils/socket";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import socket from "@/utils/socket";
+import PageShell, { fadeUp } from "@/components/ui/PageShell";
+import { ErrorNote, Field, Panel, inputClass, primaryButtonClass } from "@/components/ui/controls";
 
 const JoinGame = () => {
   const [name, setName] = useState("");
   const [gameCode, setGameCode] = useState("");
+  const [fromLink, setFromLink] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
+  const codeRef = useRef(null);
+  const nameRef = useRef(null);
 
   // Prefill the game code from a shared link (?gameCode=XXXXXX).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const codeFromURL = params.get("gameCode");
-    if (codeFromURL) setGameCode(codeFromURL.toUpperCase());
+    if (codeFromURL) {
+      setGameCode(codeFromURL.toUpperCase());
+      setFromLink(true);
+    }
+    // Focus whatever is still empty: the nickname when invited by link.
+    (codeFromURL ? nameRef : codeRef).current?.focus();
   }, []);
 
   const handleJoinGame = (e) => {
@@ -41,48 +53,57 @@ const JoinGame = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
-      <div className="w-full max-w-md rounded-lg p-8">
-        <h2 className="text-2xl font-semibold text-center mb-6">Join Game</h2>
-        <form onSubmit={handleJoinGame} className="space-y-4">
-          <div>
-            <label className="block text-gray-700">Nickname:</label>
-            <input
-              type="text"
-              placeholder="eg. Jimmy"
-              required
-              maxLength={20}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div>
-            <label className="block text-gray-700">Game Code:</label>
-            <input
-              type="text"
-              placeholder="eg. 672ACD"
-              required
-              value={gameCode}
-              onChange={(e) => setGameCode(e.target.value.toUpperCase())}
-              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          {error && (
-            <div className="mb-4 px-4 py-2 bg-red-200 text-red-800 rounded">
-              <p>{error}</p>
-            </div>
-          )}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full mt-4 px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors duration-200 disabled:opacity-50"
-          >
-            {submitting ? "Joining..." : "Join Game"}
+    <PageShell
+      title="Join a game"
+      subtitle={fromLink ? "You've been invited. Pick a nickname and take your seat." : "Enter the code your host shared with you."}
+    >
+      <form onSubmit={handleJoinGame} className="space-y-4">
+        <motion.div {...fadeUp(0.1)}>
+          <Panel className="space-y-5">
+            <Field label="Game code">
+              <input
+                type="text"
+                placeholder="672ACD"
+                required
+                maxLength={8}
+                ref={codeRef}
+                value={gameCode}
+                onChange={(e) => setGameCode(e.target.value.toUpperCase())}
+                className={`${inputClass} text-center font-mono text-2xl uppercase tracking-[0.3em]`}
+              />
+            </Field>
+            <Field label="Your nickname">
+              <input
+                type="text"
+                placeholder="e.g. Jimmy"
+                required
+                maxLength={20}
+                ref={nameRef}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </Panel>
+        </motion.div>
+
+        <ErrorNote message={error} />
+
+        <motion.div {...fadeUp(0.15)} className="pt-2">
+          <button type="submit" disabled={submitting} className={primaryButtonClass}>
+            {submitting ? "Joining…" : "Take a seat"}
+            {!submitting && <span className="transition-transform group-hover:translate-x-1">→</span>}
           </button>
-        </form>
-      </div>
-    </div>
+        </motion.div>
+
+        <motion.p {...fadeUp(0.2)} className="pt-4 text-center text-sm text-fg-muted">
+          No code?{" "}
+          <Link href="/create" className="font-medium text-primary-text hover:underline">
+            Create your own game
+          </Link>
+        </motion.p>
+      </form>
+    </PageShell>
   );
 };
 

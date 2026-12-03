@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 
 // Counts down to the server's turn deadline. The server acts when time runs out,
 // so this is display only.
@@ -17,12 +18,16 @@ const TurnTimer = ({ deadline, isPlayerTurn }) => {
   const urgent = isPlayerTurn && secondsLeft <= 5;
 
   return (
-    <div className="flex flex-col items-center justify-center w-20 h-28 m-1">
-      <p className={`text-4xl font-bold ${urgent ? "text-red-600 animate-pulse" : ""}`}>
-        {secondsLeft}
-      </p>
-      <p className="text-xs text-gray-500">seconds</p>
-    </div>
+    <motion.span
+      key={urgent ? secondsLeft : "calm"}
+      initial={urgent ? { scale: 1.4 } : false}
+      animate={{ scale: 1 }}
+      className={`rounded-full px-2.5 py-1 font-semibold tabular-nums ${
+        urgent ? "bg-danger text-bg" : "bg-black/25 text-felt-fg"
+      }`}
+    >
+      {secondsLeft}s
+    </motion.span>
   );
 };
 

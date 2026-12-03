@@ -39,7 +39,7 @@ const ShareGame = ({ link = "Link" }) => {
   return (
     <button
       onClick={handleCopyGameCode}
-      className="flex items-center bg-transparent text-blue-600 hover:bg-blue-100 px-4 py-3 rounded-lg transition outline outline-2 my-2 space-x-2"
+      className="flex items-center bg-transparent text-primary-text hover:bg-primary-soft px-4 py-3 rounded-lg transition outline outline-2 outline-primary-text my-2 space-x-2"
       aria-label="Copy game link"
     >
       <p>{link}</p>

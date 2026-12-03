@@ -7,32 +7,32 @@ const Player = ({ player, currentPlayer, iAmPlayer, skipped = false, gameStarted
     <div
       className={`relative flex w-full min-w-20 justify-between items-start border px-4 py-4 rounded-lg space-x-4 transition ${
         currentPlayer
-          ? "bg-blue-200 outline-blue-500 border-none outline outline-2"
+          ? "bg-primary-soft outline-primary border-none outline outline-2"
           : skipped
-          ? "bg-yellow-100 border-yellow-400"
+          ? "bg-warning-soft border-warning"
           : finished
-          ? "bg-gray-50 border-gray-200 text-gray-500"
-          : "bg-white border-gray-300"
+          ? "bg-surface-muted border-border text-fg-subtle"
+          : "bg-surface border-border"
       }`}
     >
       <div>
         <p className="font-medium">
           {player.name}
-          {player.isBot && <span className="ml-1 text-xs text-gray-500">(bot)</span>}
+          {player.isBot && <span className="ml-1 text-xs text-fg-subtle">(bot)</span>}
         </p>
         {gameStarted && !finished && <p className="text-sm">Cards: {player.cardCount}</p>}
         {finished && <p className="text-sm font-semibold">{finished.title}</p>}
         {gameStarted && !finished && player.passed && (
-          <p className="text-xs text-gray-500">Passed</p>
+          <p className="text-xs text-fg-subtle">Passed</p>
         )}
-        {skipped && <p className="text-xs text-yellow-700">Skipped</p>}
-        {!player.connected && <p className="text-xs text-red-600">Disconnected</p>}
+        {skipped && <p className="text-xs text-warning-soft-fg">Skipped</p>}
+        {!player.connected && <p className="text-xs text-danger">Disconnected</p>}
         {player.previousTitle && !finished && (
-          <p className="text-xs text-gray-400">Last round: {player.previousTitle}</p>
+          <p className="text-xs text-fg-subtle">Last round: {player.previousTitle}</p>
         )}
       </div>
       {iAmPlayer && (
-        <div className="absolute top-1 right-1 text-blue-500" title="You">
+        <div className="absolute top-1 right-1 text-primary-text" title="You">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-6">
             <path
               fillRule="evenodd"

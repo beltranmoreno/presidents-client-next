@@ -5,7 +5,7 @@ const CopyButton = ({ copied, onClick, text = "Copy" }) => {
   return (
     <button
       onClick={onClick}
-      className="flex items-center bg-transparent text-blue-600 hover:bg-blue-100 w-64 sm:w-32 px-4 py-3 rounded-lg transition outline outline-2"
+      className="flex items-center bg-transparent text-primary-text hover:bg-primary-soft min-w-32 gap-3 px-4 py-3 rounded-lg transition outline outline-2 outline-primary-text"
       aria-label="Copy game code"
     >
       {copied ? (

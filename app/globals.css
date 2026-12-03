@@ -2,26 +2,142 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Design tokens. Every color used in the UI comes from here, and every token
+  has a light and a dark value. Values are space-separated RGB channels so
+  Tailwind opacity modifiers work (e.g. bg-primary/20).
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Surfaces & text */
+  --bg: 243 244 246;
+  --surface: 255 255 255;
+  --surface-muted: 249 250 251;
+  --border: 209 213 219;
+  --fg: 23 23 23;
+  --fg-muted: 75 85 99;
+  --fg-subtle: 107 114 128;
+
+  /* Brand / actions */
+  --primary: 59 130 246;
+  --primary-hover: 37 99 235;
+  --primary-fg: 255 255 255;
+  --primary-text: 37 99 235;
+  --primary-soft: 219 234 254;
+  --primary-soft-fg: 30 58 138;
+
+  /* Status */
+  --danger: 220 38 38;
+  --danger-soft: 254 202 202;
+  --danger-soft-fg: 153 27 27;
+  --warning: 234 179 8;
+  --warning-soft: 254 240 138;
+  --warning-soft-fg: 133 77 14;
+  --success: 34 197 94;
+
+  /* Playing cards */
+  --card: 255 255 255;
+  --card-border: 209 213 219;
+  --card-ink: 17 24 39;
+  --card-red: 220 38 38;
+  --card-back: 37 99 235;
+
+  /* Table */
+  --felt: 30 112 70;
+  --felt-edge: 18 78 48;
+  --felt-fg: 236 253 245;
+
+  /* Titles */
+  --gold: 234 179 8;
+  --silver: 212 212 216;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+
+    --bg: 11 12 15;
+    --surface: 24 25 30;
+    --surface-muted: 33 34 41;
+    --border: 58 60 70;
+    --fg: 237 237 240;
+    --fg-muted: 172 174 184;
+    --fg-subtle: 135 138 150;
+
+    --primary: 96 165 250;
+    --primary-hover: 147 197 253;
+    --primary-fg: 8 15 33;
+    --primary-text: 120 180 252;
+    --primary-soft: 23 37 84;
+    --primary-soft-fg: 191 219 254;
+
+    --danger: 248 113 113;
+    --danger-soft: 69 14 14;
+    --danger-soft-fg: 254 202 202;
+    --warning: 250 204 21;
+    --warning-soft: 66 40 6;
+    --warning-soft-fg: 253 230 138;
+    --success: 74 222 128;
+
+    --card: 36 38 46;
+    --card-border: 72 75 88;
+    --card-ink: 237 237 240;
+    --card-red: 248 113 113;
+    --card-back: 59 100 190;
+
+    --felt: 18 66 44;
+    --felt-edge: 9 38 25;
+    --felt-fg: 209 250 229;
+
+    --gold: 250 204 21;
+    --silver: 82 82 91;
   }
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: rgb(var(--fg));
+  background: rgb(var(--bg));
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  /* @tailwindcss/forms hardcodes white inputs and gray borders: route them through tokens. */
+  input[type="text"],
+  input[type="number"],
+  select {
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--border));
+    color: rgb(var(--fg));
+  }
+  input::placeholder {
+    color: rgb(var(--fg-subtle));
+  }
+  input[type="checkbox"] {
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--border));
+    color: rgb(var(--primary));
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  /* The logo SVG is black; flip it on dark backgrounds. */
+  @media (prefers-color-scheme: dark) {
+    .logo {
+      filter: invert(1);
+    }
+  }
+
+  .felt {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgb(var(--felt)) 0%, rgb(var(--felt-edge)) 100%);
+    box-shadow:
+      inset 0 0 0 6px rgb(var(--felt-edge)),
+      inset 0 10px 40px rgb(0 0 0 / 0.35),
+      0 20px 40px -20px rgb(0 0 0 / 0.5);
   }
 }
