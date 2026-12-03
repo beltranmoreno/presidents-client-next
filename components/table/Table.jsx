@@ -27,7 +27,7 @@ const MY_POSITION = { left: `${CENTER.x}%`, top: `${CENTER.y + RADIUS.y}%` };
 let playSeq = 0;
 const jitter = () => Math.round((Math.random() - 0.5) * 16);
 
-const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn }) => {
+const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = false }) => {
   const seatRefs = useRef({});
   const pileRef = useRef(null);
   const [pile, setPile] = useState([]); // plays in the current trick, oldest first
@@ -74,6 +74,26 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
+  // Round over: whoever still holds cards throws them onto the pile, one hand after another.
+  const revealed = gameState.revealedHands || [];
+  const revealSig = thrown ? revealed.map((r) => r.id).join(",") : "";
+  useEffect(() => {
+    if (!revealSig) return;
+    setPile((p) => [
+      ...p.slice(-2),
+      ...revealed.map((r, i) => ({
+        id: ++playSeq,
+        cards: r.cards,
+        byId: r.id,
+        origin: originOf(r.id),
+        rotate: jitter(),
+        dx: jitter(),
+        delay: i * 0.2,
+      })),
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealSig]);
+
   // The 2♥ clears the trick before it is ever shown: fly it in from whoever played it.
   const [burst, setBurst] = useState(null);
   useEffect(() => {
@@ -115,13 +135,28 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn }) => {
                       opacity: depth ? 0.55 : 1,
                     }}
                     exit={{ scale: 0.7, opacity: 0, y: -30, transition: { duration: 0.35, delay: (pile.length - i) * 0.04 } }}
-                    transition={{ type: "spring", stiffness: 220, damping: 22 }}
+                    transition={{ type: "spring", stiffness: 220, damping: 22, delay: play.delay || 0 }}
                   >
-                    {play.cards.map((c, j) => (
-                      <div key={cardKey(c)} className={j ? "-ml-10 sm:-ml-12" : ""} style={{ transform: `rotate(${(j - (play.cards.length - 1) / 2) * 6}deg)` }}>
-                        <Card rank={c.rank} suit={c.suit} size="pile" />
-                      </div>
-                    ))}
+                    {play.cards.length <= 4
+                      ? play.cards.map((c, j) => (
+                          <div key={cardKey(c)} className={j ? "-ml-10 sm:-ml-12" : ""} style={{ transform: `rotate(${(j - (play.cards.length - 1) / 2) * 6}deg)` }}>
+                            <Card rank={c.rank} suit={c.suit} size="pile" />
+                          </div>
+                        ))
+                      : // A whole leftover hand: a round fan that stays the same size however many cards.
+                        play.cards.map((c, j) => {
+                          const spread = Math.min(150, play.cards.length * 12);
+                          const angle = -spread / 2 + (j * spread) / (play.cards.length - 1);
+                          return (
+                            <div
+                              key={cardKey(c)}
+                              className={j ? "absolute left-0 top-0" : "relative"}
+                              style={{ transform: `rotate(${angle}deg)`, transformOrigin: "50% 130%" }}
+                            >
+                              <Card rank={c.rank} suit={c.suit} size="pile" />
+                            </div>
+                          );
+                        })}
                   </motion.div>
                 );
               })}

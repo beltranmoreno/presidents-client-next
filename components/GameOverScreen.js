@@ -10,16 +10,16 @@ const ICONS = {
 };
 
 const ROW_STYLE = {
-  President: "bg-gold/40 py-6 px-4 rounded-xl shadow-xl",
-  "Vice President": "bg-silver p-4 rounded-xl",
+  President: "bg-gold/40 py-4 px-3 rounded-xl shadow-xl",
+  "Vice President": "bg-silver p-3 rounded-xl",
 };
 
 const TitleIcon = ({ title }) => {
   const icon = ICONS[title];
-  if (!icon) return <div className="w-12 h-12" />;
+  if (!icon) return <div className="w-10 h-10" />;
   return (
     <svg
-      className={`w-12 h-12 ${icon.className || ""}`}
+      className={`w-10 h-10 ${icon.className || ""}`}
       xmlns="http://www.w3.org/2000/svg"
       viewBox={icon.viewBox}
       fill="currentColor"
@@ -55,74 +55,148 @@ const GameOverScreen = ({
     }))
     .sort((a, b) => b.points - a.points);
 
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
-      <h2 className="text-4xl lg:text-5xl font-extrabold mb-2">🏆 Round {round} Over 🏆</h2>
-      <p className="mb-8 text-fg-muted">Titles carry into the next round.</p>
+  // Rows reveal from last place up, so the President lands last.
+  const n = finishedPlayers.length;
+  const rowDelay = (i) => 0.35 + (n - 1 - i) * 0.3;
+  const presidentAt = rowDelay(0);
+  const after = presidentAt + 0.5;
 
-      {finishedPlayers.map((player, i) => (
-        <motion.div
-          key={player.id}
-          // Reveal from last place up, so the President lands last.
-          initial={{ opacity: 0, y: 30, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{
-            type: "spring",
-            stiffness: player.title === "President" ? 300 : 400,
-            damping: player.title === "President" ? 12 : 26,
-            delay: 0.25 + (finishedPlayers.length - 1 - i) * 0.25,
-          }}
-          className={`flex items-center mb-4 w-full max-w-md relative text-fg ${
-            ROW_STYLE[player.title] || "bg-surface-muted p-4 rounded-xl"
-          } ${player.id === myPlayerId ? "ring-2 ring-primary" : ""}`}
-        >
-          <div className="flex-shrink-0 mr-4">
-            <TitleIcon title={player.title} />
-          </div>
-          <div>
-            <h3 className="text-2xl font-bold">{player.name}</h3>
-            <p className="text-lg">{player.title}</p>
-            <h3 className="text-7xl font-bold absolute top-1 right-2 opacity-30">
-              {player.position}
-            </h3>
-          </div>
-        </motion.div>
-      ))}
+  return (
+    <div className="relative flex flex-col items-center">
+      <Confetti delay={presidentAt + 0.15} />
+
+      <motion.p
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-xs font-semibold uppercase tracking-widest text-fg-subtle"
+      >
+        Round {round}
+      </motion.p>
+      <motion.h2
+        initial={{ opacity: 0, scale: 0.6 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: "spring", stiffness: 300, damping: 16, delay: 0.15 }}
+        className="mb-1 text-3xl font-extrabold"
+      >
+        Results
+      </motion.h2>
+      <p className="mb-6 text-sm text-fg-muted">Titles carry into the next round.</p>
+
+      <div className="w-full space-y-2.5">
+        {finishedPlayers.map((player, i) => (
+          <motion.div
+            key={player.id}
+            initial={{ opacity: 0, y: 40, scale: 0.85, rotateX: -40 }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+            transition={{
+              type: "spring",
+              stiffness: player.title === "President" ? 260 : 380,
+              damping: player.title === "President" ? 11 : 24,
+              delay: rowDelay(i),
+            }}
+            style={{ transformPerspective: 600 }}
+            className={`relative flex items-center gap-3 overflow-hidden text-fg ${
+              ROW_STYLE[player.title] || "bg-surface-muted p-3 rounded-xl"
+            } ${player.id === myPlayerId ? "ring-2 ring-primary" : ""}`}
+          >
+            {player.title === "President" && (
+              <motion.span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+                initial={{ x: "-150%" }}
+                animate={{ x: "400%" }}
+                transition={{ duration: 1.1, delay: presidentAt + 0.3, repeat: Infinity, repeatDelay: 2.5 }}
+              />
+            )}
+            <div className="flex-shrink-0">
+              <TitleIcon title={player.title} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="truncate text-lg font-bold">
+                {player.name}
+                {player.id === myPlayerId && <span className="ml-1.5 text-xs font-medium text-primary-text">(you)</span>}
+              </h3>
+              <p className="text-sm text-fg-muted">{player.title}</p>
+            </div>
+            <span className="absolute right-3 top-0 text-6xl font-black opacity-15">{player.position}</span>
+          </motion.div>
+        ))}
+      </div>
 
       {round > 1 && standings.length > 0 && (
-        <div className="w-full max-w-md mt-4 bg-surface rounded-xl p-4">
-          <h3 className="font-semibold mb-2">Leaderboard ({round} rounds)</h3>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: after }}
+          className="mt-5 w-full rounded-xl border border-border p-4"
+        >
+          <h3 className="mb-2 text-sm font-semibold">Leaderboard · {round} rounds</h3>
           {standings.map((s) => (
-            <div key={s.id} className="flex justify-between text-sm py-1 border-b last:border-none">
+            <div key={s.id} className="flex justify-between border-b py-1 text-sm last:border-none">
               <span>{s.name}</span>
               <span className="text-fg-subtle">
                 {s.results.filter((t) => t === "President").length}× President · {s.points} pts
               </span>
             </div>
           ))}
-        </div>
+        </motion.div>
       )}
 
-      <div className="flex space-x-4 mt-6">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: after + 0.1 }}
+        className="mt-6 flex w-full gap-3"
+      >
         <button
           onClick={onPlayAgain}
           disabled={iVoted}
-          className="px-6 py-3 w-36 bg-primary text-primary-fg rounded-lg hover:bg-primary-hover transition disabled:opacity-50"
+          className="flex-1 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-fg shadow-lg shadow-primary/25 transition hover:bg-primary-hover disabled:opacity-60 disabled:shadow-none"
         >
-          {iVoted ? "Ready!" : "Play Again"}
+          {iVoted ? "Ready!" : "Play again"}
         </button>
         <Link
           href="/"
-          className="px-6 py-3 w-36 text-center bg-surface text-primary-text rounded-lg hover:bg-primary-soft transition outline outline-primary-text outline-2"
+          className="flex-1 rounded-xl px-6 py-3 text-center font-semibold text-primary-text outline outline-2 outline-primary-text transition hover:bg-primary-soft"
         >
           Exit
         </Link>
-      </div>
+      </motion.div>
       {iVoted && waitingOn.length > 0 && (
-        <p className="mt-4 text-fg-muted">
-          Waiting for {waitingOn.map((p) => p.name).join(", ")}...
-        </p>
+        <p className="mt-4 text-sm text-fg-muted">Waiting for {waitingOn.map((p) => p.name).join(", ")}…</p>
       )}
+    </div>
+  );
+};
+
+const CONFETTI_COLORS = ["--gold", "--primary", "--card-red", "--success"];
+
+// A one-off burst from the top of the panel when the President is revealed.
+const Confetti = ({ delay }) => {
+  const [pieces] = React.useState(() =>
+    Array.from({ length: 36 }, (_, i) => ({
+      x: (Math.random() - 0.5) * 420,
+      y: 180 + Math.random() * 320,
+      rotate: (Math.random() - 0.5) * 720,
+      size: 5 + Math.random() * 6,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      round: Math.random() > 0.5,
+      d: 1.4 + Math.random() * 0.8,
+    }))
+  );
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-16 z-10">
+      {pieces.map((p, i) => (
+        <motion.span
+          key={i}
+          className={`absolute block ${p.round ? "rounded-full" : "rounded-sm"}`}
+          style={{ width: p.size, height: p.size * (p.round ? 1 : 1.6), background: `rgb(var(${p.color}))` }}
+          initial={{ x: 0, y: 0, opacity: 0, rotate: 0 }}
+          animate={{ x: p.x, y: [0, -80 - Math.random() * 60, p.y], opacity: [0, 1, 1, 0], rotate: p.rotate }}
+          transition={{ duration: p.d, delay, ease: "easeOut", times: [0, 0.3, 1] }}
+        />
+      ))}
     </div>
   );
 };

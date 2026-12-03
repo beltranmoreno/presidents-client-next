@@ -52,6 +52,11 @@ const Game = () => {
   const [toasts, setToasts] = useState([]);
   const [skippedId, setSkippedId] = useState(null);
   const [clearBurst, setClearBurst] = useState(null);
+  // End of round: "landed" (final play on the table) → "thrown" (leftover cards
+  // thrown in) → "results" (rankings overlay). "none" while playing.
+  const [endStage, setEndStage] = useState("none");
+  const prevPhase = useRef(null);
+  const phaseRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [connection, setConnection] = useState({ conStatus: "connecting", message: "Connecting..." });
   const toastId = useRef(0);
@@ -89,18 +94,21 @@ const Game = () => {
     const onDisconnect = () => setConnection({ conStatus: "error", message: "Disconnected, reconnecting..." });
     const onConnectError = (err) => setConnection({ conStatus: "error", message: err.message });
     const onState = (state) => {
+      phaseRef.current = state.phase;
       setGameState(state);
       // Drop selections for cards no longer in hand.
       const inHand = new Set(state.myHand.map(cardKey));
       setSelected((sel) => sel.filter((k) => inHand.has(k)));
     };
     const onEvent = (event) => {
-      if (event.message) pushToast(event.message);
+      // "The round is over!" is already obvious on screen.
+      if (event.message && event.type !== "round_end") pushToast(event.message);
       if (event.type === "skip") {
         setSkippedId(event.playerId);
         setTimeout(() => setSkippedId((id) => (id === event.playerId ? null : id)), 2500);
       }
-      if (event.type === "clear") setClearBurst({ id: Date.now(), playerId: event.playerId });
+      // A 2♥ that ends the round already sits on the pile; no extra burst.
+      if (event.type === "clear" && phaseRef.current !== "round_over") setClearBurst({ id: Date.now(), playerId: event.playerId });
       if (event.type === "round_start") {
         setSelected([]);
         setPlayError("");
@@ -136,6 +144,28 @@ const Game = () => {
       document.title = prev;
     };
   }, [isMyTurn]);
+
+  const phase = gameState?.phase;
+  const hasLeftovers = (gameState?.revealedHands?.length ?? 0) > 0;
+  useEffect(() => {
+    const was = prevPhase.current;
+    prevPhase.current = phase;
+    if (phase !== "round_over") {
+      setEndStage("none");
+      return;
+    }
+    // Joined (or reloaded) after the round ended: go straight to the results.
+    if (was !== "playing") {
+      setEndStage("results");
+      return;
+    }
+    setEndStage("landed");
+    const timers = [];
+    if (hasLeftovers) timers.push(setTimeout(() => setEndStage("thrown"), 1100));
+    timers.push(setTimeout(() => setEndStage("results"), hasLeftovers ? 2900 : 1800));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   const toggleCard = (key) => {
     setPlayError("");
@@ -243,22 +273,6 @@ const Game = () => {
     );
   }
 
-  if (gameState.phase === "round_over") {
-    return (
-      <div className="my-8 mx-4">
-        <GameOverScreen
-          finishedPlayers={gameState.finishedPlayers}
-          leaderboard={gameState.leaderboard}
-          players={gameState.players}
-          playAgainVotes={gameState.playAgainVotes}
-          myPlayerId={myPlayerId}
-          round={gameState.round}
-          onPlayAgain={playAgain}
-        />
-      </div>
-    );
-  }
-
   const myTurn = gameState.currentPlayerId === myPlayerId;
   const exchanging = gameState.phase === "exchange";
   const pending = gameState.pendingExchange;
@@ -268,9 +282,21 @@ const Game = () => {
   );
   const label = (cards) =>
     Array.isArray(cards) ? cards.map((c) => `${RANK_LABEL[c.rank] || c.rank}${{ Hearts: "♥", Diamonds: "♦", Clubs: "♣", Spades: "♠" }[c.suit]}`).join(" ") : "";
-  const handActive = (myTurn && !exchanging) || (exchanging && pending);
+  const roundOver = gameState.phase === "round_over";
+  const handActive = !roundOver && ((myTurn && !exchanging) || (exchanging && pending));
+  // My leftover cards leave my hand when they're thrown onto the table.
+  const handCards = roundOver && endStage !== "landed" ? [] : gameState.myHand;
 
-  const waitingText = exchanging ? (
+  const waitingText = roundOver ? (
+    <>
+      <span className="font-semibold text-fg">Round over!</span>{" "}
+      {endStage === "results" ? "" : (
+        <button onClick={() => setEndStage("results")} className="ml-1 text-primary-text underline-offset-2 hover:underline">
+          Show results
+        </button>
+      )}
+    </>
+  ) : exchanging ? (
     <>
       Waiting for{" "}
       <span className="font-semibold text-fg">
@@ -323,6 +349,7 @@ const Game = () => {
             skippedId={skippedId}
             clearBurst={clearBurst}
             myTurn={myTurn}
+            thrown={endStage === "thrown" || endStage === "results"}
           />
 
           {/* Errors float over the bottom of the table so nothing shifts. */}
@@ -397,7 +424,7 @@ const Game = () => {
           {/* Cards */}
           <div className="relative">
             {gameState.myHand.length > 0 ? (
-              <Hand cards={gameState.myHand} selected={selected} onToggle={toggleCard} round={gameState.round} />
+              <Hand cards={handCards} selected={selected} onToggle={toggleCard} round={gameState.round} />
             ) : (
               <div className="flex h-24 items-center justify-center text-fg-muted sm:h-28">No cards left.</div>
             )}
@@ -469,6 +496,37 @@ const Game = () => {
             ))}
           </AnimatePresence>
         </div>
+
+        {/* Results slide up over the table */}
+        <AnimatePresence>
+          {roundOver && endStage === "results" && (
+            <motion.div
+              key="results"
+              className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-bg/60 p-4 backdrop-blur-md"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.3 } }}
+            >
+              <motion.div
+                className="my-auto w-full max-w-md rounded-3xl border border-border bg-surface p-6 shadow-2xl"
+                initial={{ y: 80, scale: 0.9, opacity: 0 }}
+                animate={{ y: 0, scale: 1, opacity: 1 }}
+                exit={{ y: 40, scale: 0.95, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 260, damping: 24 }}
+              >
+                <GameOverScreen
+                  finishedPlayers={gameState.finishedPlayers}
+                  leaderboard={gameState.leaderboard}
+                  players={gameState.players}
+                  playAgainVotes={gameState.playAgainVotes}
+                  myPlayerId={myPlayerId}
+                  round={gameState.round}
+                  onPlayAgain={playAgain}
+                />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {connection.conStatus === "error" && (
           <p className="fixed inset-x-0 top-12 z-30 bg-danger-soft py-1 text-center text-xs text-danger-soft-fg">
