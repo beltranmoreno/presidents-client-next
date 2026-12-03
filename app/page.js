@@ -30,6 +30,9 @@ const HomePage = () => (
           </button>
         </Link>
       </div>
+      <Link href="/rules" className="mt-8 text-blue-600 underline">
+        How to play
+      </Link>
     </div>
   </div>
 );
