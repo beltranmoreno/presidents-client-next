@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import socket from "@/utils/socket";
-import { DEFAULT_OPTIONS, OPTION_LABELS } from "@/utils/rules";
+import { Bot } from "lucide-react";
+import { DEFAULT_OPTIONS, MATCH_TYPES, OPTION_LABELS } from "@/utils/rules";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import {
   ErrorNote,
@@ -60,7 +61,7 @@ const SeatPreview = ({ numPlayers, numBots, name }) => {
                   : "border-dashed border-border text-fg-subtle"
               }`}
             >
-              {kind === "you" ? (name.trim()[0] || "You").toUpperCase().slice(0, 3) : kind === "bot" ? "🤖" : "+"}
+              {kind === "you" ? (name.trim()[0] || "You").toUpperCase().slice(0, 3) : kind === "bot" ? <Bot size={20} aria-label="Bot" /> : "+"}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -173,6 +174,46 @@ const CreateGame = () => {
                 )}
               </AnimatePresence>
             </div>
+          </Panel>
+        </motion.div>
+
+        <motion.div {...fadeUp(0.18)}>
+          <Panel title="Match length">
+            <Segmented
+              name="match-type"
+              value={options.matchType}
+              onChange={(type) =>
+                setOptions({ ...options, matchType: type, matchTarget: MATCH_TYPES[type].targets?.[0] ?? 0 })
+              }
+              options={Object.entries(MATCH_TYPES).map(([value, t]) => ({ value, label: t.label }))}
+            />
+            <AnimatePresence initial={false}>
+              {MATCH_TYPES[options.matchType].targets && (
+                <motion.div
+                  key={options.matchType}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="pt-3">
+                    <Segmented
+                      name="match-target"
+                      value={options.matchTarget}
+                      onChange={(target) => setOptions({ ...options, matchTarget: target })}
+                      options={[...MATCH_TYPES[options.matchType].targets]
+                        .sort((a, b) => a - b)
+                        .map((t) => ({ value: t, label: options.matchType === "rounds" ? `${t} rounds` : `${t} points` }))}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <p className="mt-2 text-xs text-fg-subtle">
+              {MATCH_TYPES[options.matchType].help}
+              {options.matchType !== "endless" &&
+                " Titles score President +2, Vice President +1, Neutral 0, Vice Scum −1, Scum −2. The winner earns bonus XP."}
+            </p>
           </Panel>
         </motion.div>
 

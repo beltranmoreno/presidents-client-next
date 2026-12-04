@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Crown } from "lucide-react";
 
 const SUITS = ["♠", "♥", "♦", "♣"];
 const RANKS = ["A", "K", "Q", "J", "2", "10"];
@@ -144,7 +145,7 @@ const WelcomeOverlay = ({ welcome, onDone }) => {
                 {isNew && (
                   <motion.span
                     aria-hidden
-                    className="absolute -top-9 left-1/2 -ml-6 text-5xl drop-shadow-lg"
+                    className="absolute -top-11 left-1/2 -ml-6 text-gold drop-shadow-lg"
                     initial={{ y: -80, opacity: 0, rotate: -25 }}
                     animate={{ y: 0, opacity: 1, rotate: [-25, 10, -5, 0] }}
                     transition={{
@@ -153,7 +154,7 @@ const WelcomeOverlay = ({ welcome, onDone }) => {
                       rotate: { duration: 0.8, delay: 0.55, ease: "easeOut" },
                     }}
                   >
-                    👑
+                    <Crown size={48} fill="currentColor" strokeWidth={1.5} />
                   </motion.span>
                 )}
               </div>

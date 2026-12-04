@@ -53,46 +53,45 @@
   --silver: 212 212 216;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+/* Dark: set on <html> by the theme script in app/layout.js (Light / Auto / Dark). */
+:root.dark {
+  color-scheme: dark;
 
-    --bg: 11 12 15;
-    --surface: 24 25 30;
-    --surface-muted: 33 34 41;
-    --border: 58 60 70;
-    --fg: 237 237 240;
-    --fg-muted: 172 174 184;
-    --fg-subtle: 135 138 150;
+  --bg: 11 12 15;
+  --surface: 24 25 30;
+  --surface-muted: 33 34 41;
+  --border: 58 60 70;
+  --fg: 237 237 240;
+  --fg-muted: 172 174 184;
+  --fg-subtle: 135 138 150;
 
-    --primary: 96 165 250;
-    --primary-hover: 147 197 253;
-    --primary-fg: 8 15 33;
-    --primary-text: 120 180 252;
-    --primary-soft: 23 37 84;
-    --primary-soft-fg: 191 219 254;
+  --primary: 96 165 250;
+  --primary-hover: 147 197 253;
+  --primary-fg: 8 15 33;
+  --primary-text: 120 180 252;
+  --primary-soft: 23 37 84;
+  --primary-soft-fg: 191 219 254;
 
-    --danger: 248 113 113;
-    --danger-soft: 69 14 14;
-    --danger-soft-fg: 254 202 202;
-    --warning: 250 204 21;
-    --warning-soft: 66 40 6;
-    --warning-soft-fg: 253 230 138;
-    --success: 74 222 128;
+  --danger: 248 113 113;
+  --danger-soft: 69 14 14;
+  --danger-soft-fg: 254 202 202;
+  --warning: 250 204 21;
+  --warning-soft: 66 40 6;
+  --warning-soft-fg: 253 230 138;
+  --success: 74 222 128;
 
-    --card: 36 38 46;
-    --card-border: 72 75 88;
-    --card-ink: 237 237 240;
-    --card-red: 248 113 113;
-    --card-back: 59 100 190;
+  --card: 36 38 46;
+  --card-border: 72 75 88;
+  --card-ink: 237 237 240;
+  --card-red: 248 113 113;
+  --card-back: 59 100 190;
 
-    --felt: 18 66 44;
-    --felt-edge: 9 38 25;
-    --felt-fg: 209 250 229;
+  --felt: 18 66 44;
+  --felt-edge: 9 38 25;
+  --felt-fg: 209 250 229;
 
-    --gold: 250 204 21;
-    --silver: 82 82 91;
-  }
+  --gold: 250 204 21;
+  --silver: 82 82 91;
 }
 
 body {
@@ -103,15 +102,24 @@ body {
 
 @layer base {
   /* @tailwindcss/forms hardcodes white inputs and gray borders: route them through tokens. */
-  input[type="text"],
-  input[type="number"],
+  input:is(:not([type]), [type="text"], [type="email"], [type="password"], [type="number"], [type="search"], [type="url"], [type="tel"], [type="date"]),
+  textarea,
   select {
     background-color: rgb(var(--surface));
     border-color: rgb(var(--border));
     color: rgb(var(--fg));
   }
-  input::placeholder {
+  input::placeholder,
+  textarea::placeholder {
     color: rgb(var(--fg-subtle));
+  }
+  /* Browser autofill paints its own light background; keep the theme's. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: rgb(var(--fg));
+    -webkit-box-shadow: 0 0 0 1000px rgb(var(--surface)) inset;
+    caret-color: rgb(var(--fg));
   }
   input[type="checkbox"] {
     background-color: rgb(var(--surface));
@@ -126,10 +134,8 @@ body {
   }
 
   /* The logo SVG is black; flip it on dark backgrounds. */
-  @media (prefers-color-scheme: dark) {
-    .logo {
-      filter: invert(1);
-    }
+  .dark .logo {
+    filter: invert(1);
   }
 
   .felt {

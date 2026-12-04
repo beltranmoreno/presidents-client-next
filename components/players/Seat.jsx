@@ -3,6 +3,8 @@
 import React, { forwardRef, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import LevelBadge from "@/components/account/LevelBadge";
+import { Bot } from "lucide-react";
+import { CardBack, EmoteIcon, FrameRing, Medal } from "@/components/account/CosmeticParts";
 
 const initials = (name = "?") =>
   name
@@ -63,7 +65,7 @@ const ThinkingDots = () => (
 
 // A player sitting at the table. The forwarded ref marks where their played cards fly from.
 const Seat = forwardRef(function Seat(
-  { player, isCurrent, isMe, skipped, deadline, totalSeconds, style },
+  { player, isCurrent, isMe, skipped, deadline, totalSeconds, style, emote },
   ref
 ) {
   const finished = player.finished;
@@ -90,6 +92,7 @@ const Seat = forwardRef(function Seat(
           />
         )}
         {isCurrent && <TimerRing deadline={deadline} totalSeconds={totalSeconds} />}
+        <FrameRing id={player.frame} inset={3} />
         <div
           className={`relative flex items-center justify-center w-11 h-11 sm:w-14 sm:h-14 rounded-full border-2 font-bold text-sm sm:text-base ${
             isCurrent
@@ -99,7 +102,7 @@ const Seat = forwardRef(function Seat(
               : "bg-surface text-fg border-border"
           }`}
         >
-          {player.isBot ? "🤖" : initials(player.name)}
+          {player.isBot ? <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-label="Bot" /> : initials(player.name)}
         </div>
 
         {/* Level (players with an account); pops when it goes up */}
@@ -115,19 +118,44 @@ const Seat = forwardRef(function Seat(
           </motion.span>
         )}
 
-        {/* Card count badge */}
+        {/* Card count, on the player's own card back */}
         {!finished && (
           <motion.span
             key={player.cardCount}
             initial={{ scale: 1.6 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 500, damping: 15 }}
-            className="absolute -bottom-1 -right-2 flex items-center gap-0.5 rounded-md bg-card-back text-white text-[11px] font-bold px-1.5 py-0.5 shadow"
+            className="absolute -bottom-1 -right-2"
             title={`${player.cardCount} cards`}
           >
-            {player.cardCount}
+            <CardBack
+              id={player.cardBack}
+              className="h-6 min-w-[1.15rem] rounded-[4px] px-1 text-[11px] font-bold text-white shadow [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]"
+            >
+              {player.cardCount}
+            </CardBack>
           </motion.span>
         )}
+
+        {/* On last week's podium */}
+        {player.lastWeekRank && <Medal rank={player.lastWeekRank} className="absolute -right-2 -top-2" />}
+
+        {/* Emote bubble */}
+        <AnimatePresence>
+          {emote && (
+            <motion.span
+              key={emote.key}
+              aria-live="polite"
+              className="absolute -top-11 left-1/2 z-20 -ml-5 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface shadow-lg"
+              initial={{ scale: 0, y: 10, rotate: -20 }}
+              animate={{ scale: 1, y: 0, rotate: 0 }}
+              exit={{ scale: 0, y: -10, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 16 }}
+            >
+              <EmoteIcon id={emote.id} size={22} />
+            </motion.span>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {skipped ? (

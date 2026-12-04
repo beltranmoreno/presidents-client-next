@@ -2,13 +2,14 @@
 
 import React from "react";
 import { motion } from "motion/react";
+import { BrushCleaning, Crown, Frown, Medal, Meh } from "lucide-react";
 
 export const TITLES = [
-  { title: "President", icon: "👑", tone: "bg-gold/30 text-fg border-gold/60" },
-  { title: "Vice President", icon: "🎖️", tone: "bg-silver/50 text-fg border-border" },
-  { title: "Neutral", icon: "😐", tone: "bg-surface text-fg-muted border-border" },
-  { title: "Vice Scum", icon: "😬", tone: "bg-surface text-fg-muted border-border" },
-  { title: "Scum", icon: "🧹", tone: "bg-danger-soft text-danger-soft-fg border-danger/30" },
+  { title: "President", icon: Crown, tone: "bg-gold/30 text-fg border-gold/60" },
+  { title: "Vice President", icon: Medal, tone: "bg-silver/50 text-fg border-border" },
+  { title: "Neutral", icon: Meh, tone: "bg-surface text-fg-muted border-border" },
+  { title: "Vice Scum", icon: Frown, tone: "bg-surface text-fg-muted border-border" },
+  { title: "Scum", icon: BrushCleaning, tone: "bg-danger-soft text-danger-soft-fg border-danger/30" },
 ];
 
 // The row of titles, best to worst.
@@ -22,7 +23,7 @@ const Ladder = ({ delay = 0 }) => (
         transition={{ type: "spring", stiffness: 400, damping: 22, delay: delay + i * 0.07 }}
         className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium ${t.tone}`}
       >
-        <span aria-hidden>{t.icon}</span>
+        <t.icon aria-hidden size={15} strokeWidth={2.25} />
         {t.title}
       </motion.span>
     ))}

@@ -2,35 +2,40 @@
 
 import React from "react";
 import { motion } from "motion/react";
+import { BrushCleaning, Crown, Flag, Flame, Info, Layers, Medal, Repeat, SkipForward, Spade, Star, Timer, Trophy } from "lucide-react";
 
 export const TOAST_MS = 4000;
 
 // Look of each game event: an icon in a tinted circle, plus an accent stripe.
 const STYLES = {
-  trick: { icon: "🃏", tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
-  clear: { icon: "🔥", tint: "bg-danger/15 text-danger", bar: "bg-danger" },
-  skip: { icon: "⏭", tint: "bg-warning/20 text-warning-soft-fg dark:text-warning", bar: "bg-warning" },
-  timeout: { icon: "⏱", tint: "bg-warning/20 text-warning-soft-fg dark:text-warning", bar: "bg-warning" },
-  finish: { icon: "🏁", tint: "bg-success/15 text-success", bar: "bg-success" },
-  level_up: { icon: "⭐", tint: "bg-gold/20 text-gold", bar: "bg-gold" },
-  exchange_start: { icon: "🔄", tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
-  round_start: { icon: "🎴", tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
+  trick: { Icon: Layers, tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
+  clear: { Icon: Flame, tint: "bg-danger/15 text-danger", bar: "bg-danger" },
+  skip: { Icon: SkipForward, tint: "bg-warning/20 text-warning-soft-fg dark:text-warning", bar: "bg-warning" },
+  timeout: { Icon: Timer, tint: "bg-warning/20 text-warning-soft-fg dark:text-warning", bar: "bg-warning" },
+  finish: { Icon: Flag, tint: "bg-success/15 text-success", bar: "bg-success" },
+  level_up: { Icon: Star, tint: "bg-gold/20 text-gold", bar: "bg-gold" },
+  match_end: { Icon: Trophy, tint: "bg-gold/20 text-gold", bar: "bg-gold" },
+  exchange_start: { Icon: Repeat, tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
+  round_start: { Icon: Spade, tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
 };
-const FALLBACK = { icon: "ℹ️", tint: "bg-surface-muted text-fg-muted", bar: "bg-fg-subtle" };
+const FALLBACK = { Icon: Info, tint: "bg-surface-muted text-fg-muted", bar: "bg-fg-subtle" };
+const SPECIAL = new Set(["level_up", "match_end"]);
 
-// Finishing President or Vice President earns a crown/medal instead of the flag.
+// Finishing President or Vice President earns a crown or medal instead of the flag.
 function iconFor(type, message) {
+  if (type === "clear" && /went out/.test(message)) return Flag;
   if (type === "finish") {
-    if (/: President!/.test(message)) return "👑";
-    if (/Vice President/.test(message)) return "🥈";
-    if (/Scum/.test(message)) return "🧹";
+    if (/: President!/.test(message)) return Crown;
+    if (/Vice President/.test(message)) return Medal;
+    if (/Scum/.test(message)) return BrushCleaning;
   }
-  return (STYLES[type] || FALLBACK).icon;
+  return (STYLES[type] || FALLBACK).Icon;
 }
 
 const GameToast = ({ toast }) => {
   const s = STYLES[toast.type] || FALLBACK;
-  const special = toast.type === "level_up";
+  const special = SPECIAL.has(toast.type);
+  const Icon = iconFor(toast.type, toast.message);
   return (
     <motion.div
       layout
@@ -46,9 +51,9 @@ const GameToast = ({ toast }) => {
       <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${s.bar}`} />
       <span
         aria-hidden
-        className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${s.tint}`}
+        className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${s.tint}`}
       >
-        {iconFor(toast.type, toast.message)}
+        <Icon size={16} strokeWidth={2.25} />
       </span>
       <span className={`min-w-0 flex-1 leading-snug ${special ? "font-semibold" : ""}`}>{toast.message}</span>
       {/* Time left */}

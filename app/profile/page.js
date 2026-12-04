@@ -10,10 +10,14 @@ import StatsView from "@/components/account/StatsView";
 import DeleteAccount from "@/components/account/DeleteAccount";
 import LevelBadge from "@/components/account/LevelBadge";
 import XpBar from "@/components/account/XpBar";
+import RankList from "@/components/account/RankList";
+import Customize from "@/components/account/Customize";
+import { MedalCounts } from "@/components/account/CosmeticParts";
 import TermsCheckbox from "@/components/account/TermsCheckbox";
 import UsernameField, { useUsernameCheck, usernameBlocked } from "@/components/account/UsernameField";
 import { useAccount } from "@/components/account/AccountProvider";
 import { api } from "@/utils/auth";
+import { X } from "lucide-react";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
@@ -278,7 +282,7 @@ const FinishSetup = ({ user }) => {
 };
 
 export default function Profile() {
-  const { user, status, signOut, progress } = useAccount();
+  const { user, status, signOut, progress, badges } = useAccount();
   const [stats, setStats] = useState(null);
   const [hasPassword, setHasPassword] = useState(false);
   const [error, setError] = useState("");
@@ -327,7 +331,7 @@ export default function Profile() {
             >
               <span>Your account and everything in it was deleted. You&apos;re playing as a new guest.</span>
               <button onClick={() => setDeleted(false)} aria-label="Dismiss" className="text-fg-subtle hover:text-fg">
-                ✕
+                <X size={16} />
               </button>
             </motion.div>
           )}
@@ -352,9 +356,28 @@ export default function Profile() {
                 <LevelBadge level={progress.level} size="lg" />
                 <div className="min-w-0 flex-1">
                   <XpBar progress={progress} />
-                  <p className="mt-1.5 text-xs text-fg-subtle">{progress.xp.toLocaleString("en-US")} XP in total</p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
+                    {progress.xp.toLocaleString("en-US")} XP in total
+                    {badges && badges.best && (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          Weekly medals <MedalCounts badges={badges} />
+                        </span>
+                      </>
+                    )}
+                  </p>
                 </div>
               </div>
+              <RankList level={progress.level} />
+            </Panel>
+          </motion.div>
+        )}
+
+        {progress && (
+          <motion.div {...fadeUp(0.09)}>
+            <Panel title="Customize">
+              <Customize user={user} />
             </Panel>
           </motion.div>
         )}

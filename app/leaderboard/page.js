@@ -10,8 +10,9 @@ import XpBar from "@/components/account/XpBar";
 import { useAccount } from "@/components/account/AccountProvider";
 import { api } from "@/utils/auth";
 import { XP_RULES, formatXp } from "@/utils/levels";
+import RankList from "@/components/account/RankList";
 
-const MEDALS = { 1: "🥇", 2: "🥈", 3: "🥉" };
+import { MedalCounts, MedalIcon } from "@/components/account/CosmeticParts";
 
 const Row = ({ e, me, i }) => (
   <motion.li
@@ -24,8 +25,8 @@ const Row = ({ e, me, i }) => (
       me ? "bg-primary-soft ring-2 ring-primary" : e.rank <= 3 ? "bg-surface-muted" : ""
     }`}
   >
-    <span className="w-8 shrink-0 text-center text-lg font-bold tabular-nums text-fg-muted">
-      {MEDALS[e.rank] || e.rank}
+    <span className="flex w-8 shrink-0 justify-center text-lg font-bold tabular-nums text-fg-muted">
+      {e.rank <= 3 ? <MedalIcon rank={e.rank} size={22} /> : e.rank}
     </span>
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">
       {e.username[0].toUpperCase()}
@@ -34,6 +35,7 @@ const Row = ({ e, me, i }) => (
       <span className="block truncate font-semibold">
         @{e.username}
         {me && <span className="ml-1.5 text-xs font-medium text-primary-text">(you)</span>}
+        <MedalCounts badges={e.badges} className="ml-2 align-middle" />
       </span>
       <span className="text-xs text-fg-subtle">
         {e.rounds} {e.rounds === 1 ? "round" : "rounds"}
@@ -94,6 +96,34 @@ export default function Leaderboard() {
                   to join it. Your XP comes with you.
                 </p>
               )}
+            </Panel>
+          </motion.div>
+        )}
+
+        {board?.lastWeek?.length > 0 && (
+          <motion.div {...fadeUp(0.1)}>
+            <Panel title="Last week's podium">
+              <ol className="grid grid-cols-3 items-end gap-2 text-center">
+                {[2, 1, 3].map((rank) => {
+                  const w = board.lastWeek.find((x) => x.rank === rank);
+                  return (
+                    <li
+                      key={rank}
+                      className={`flex flex-col items-center gap-1 rounded-xl bg-surface-muted px-2 ${
+                        rank === 1 ? "pb-4 pt-5" : rank === 2 ? "pb-3 pt-3" : "pb-2 pt-2"
+                      }`}
+                    >
+                      <MedalIcon rank={rank} size={rank === 1 ? 30 : 24} />
+                      <span className="max-w-full truncate text-sm font-semibold">{w ? `@${w.username}` : "—"}</span>
+                      {w && <span className="text-xs tabular-nums text-fg-subtle">{formatXp(w.xp)} XP</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="mt-3 text-center text-xs text-fg-subtle">
+                The top 3 each week earn a medal, shown at the table all next week. Medals also unlock the Podium and
+                Champion items.
+              </p>
             </Panel>
           </motion.div>
         )}
@@ -173,6 +203,7 @@ export default function Leaderboard() {
               Each level takes 50 XP more than the last: 100 XP for level 2, 150 more for level 3, and so on. Levels come
               with ranks, from Peasant to Head of State.
             </p>
+            <RankList level={progress?.level} />
           </Panel>
         </motion.div>
       </div>

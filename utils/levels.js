@@ -30,3 +30,6 @@ export const XP_RULES = [
   { label: "First round of the day", xp: "+25" },
   { label: "Play with a friend at the table", xp: "+5" },
 ];
+
+// Total XP to reach a level (same curve as the server).
+export const xpForLevel = (level) => 100 * (level - 1) + 25 * (level - 1) * (level - 2);

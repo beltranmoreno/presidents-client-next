@@ -8,6 +8,7 @@ import { ErrorNote, Panel, inputClass } from "@/components/ui/controls";
 import { useAccount } from "@/components/account/AccountProvider";
 import { api } from "@/utils/auth";
 import LevelBadge from "@/components/account/LevelBadge";
+import { Crown } from "lucide-react";
 
 const fmtPoints = (n) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -229,7 +230,7 @@ export default function Friends() {
                     key={p.id}
                     className={`grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-3 rounded-lg px-2 py-2 text-sm ${p.me ? "bg-primary-soft text-primary-soft-fg" : ""}`}
                   >
-                    <span className="font-bold tabular-nums text-fg-subtle">{i === 0 ? "👑" : i + 1}</span>
+                    <span className="font-bold tabular-nums text-fg-subtle">{i === 0 ? <Crown size={16} className="text-gold" aria-label="First" /> : i + 1}</span>
                     <span className="truncate font-medium">
                       @{p.username}
                       {p.me && " (you)"}

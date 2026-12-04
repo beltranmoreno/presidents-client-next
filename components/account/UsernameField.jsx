@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { authClient } from "@/utils/auth";
 import { Field, inputClass } from "@/components/ui/controls";
+import { Check, CircleAlert, X } from "lucide-react";
 
 const PATTERN = /^[A-Za-z0-9_.]+$/;
 
@@ -43,10 +44,10 @@ export const usernameBlocked = (check) => check.status === "invalid" || check.st
 
 const STATUS = {
   checking: { icon: "…", className: "text-fg-subtle", text: () => "Checking…" },
-  available: { icon: "✓", className: "text-success", text: (v) => `@${v} is available` },
-  taken: { icon: "✕", className: "text-danger", text: (v) => `@${v} is taken` },
-  invalid: { icon: "!", className: "text-danger" },
-  error: { icon: "!", className: "text-fg-subtle" },
+  available: { icon: <Check size={18} strokeWidth={2.5} />, className: "text-success", text: (v) => `@${v} is available` },
+  taken: { icon: <X size={18} strokeWidth={2.5} />, className: "text-danger", text: (v) => `@${v} is taken` },
+  invalid: { icon: <CircleAlert size={18} />, className: "text-danger" },
+  error: { icon: <CircleAlert size={18} />, className: "text-fg-subtle" },
 };
 
 const UsernameField = ({ value, onChange, check, autoFocus = false }) => {

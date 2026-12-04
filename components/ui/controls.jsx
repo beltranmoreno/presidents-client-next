@@ -4,7 +4,7 @@ import React from "react";
 import { motion } from "motion/react";
 
 export const inputClass =
-  "w-full rounded-xl border border-border px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary";
+  "w-full rounded-xl border border-border bg-surface px-4 py-3 text-base text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-primary";
 
 export const primaryButtonClass =
   "group flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-lg font-semibold text-primary-fg shadow-lg shadow-primary/25 transition hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100";

@@ -7,6 +7,7 @@ import { api, authClient, fetchAuthFeatures, getToken, googlePopup, setToken } f
 import socket, { reconnectSocket } from "@/utils/socket";
 import WelcomeOverlay from "./WelcomeOverlay";
 import LevelUpOverlay from "./LevelUpOverlay";
+import { Spade, UserPlus, X } from "lucide-react";
 
 const AccountContext = createContext(null);
 
@@ -61,6 +62,8 @@ export function AccountProvider({ children }) {
   const [welcome, setWelcome] = useState(null); // { kind: "new" | "back", user } while the welcome shows
   const closeWelcome = useCallback(() => setWelcome(null), []);
   const [progress, setProgress] = useState(null); // { xp, level, into, needed }
+  const [badges, setBadges] = useState(null); // weekly medals: { gold, silver, bronze, best, lastWeekRank }
+  const [cosmetics, setCosmeticsState] = useState(null); // { cardBack, felt, frame }
   const [award, setAward] = useState(null); // XP from the latest round: { xp, breakdown, before, after, id }
   const [levelUp, setLevelUp] = useState(null); // { from, to } while the celebration shows
   const celebrated = useRef(new Set());
@@ -196,9 +199,29 @@ export function AccountProvider({ children }) {
   useEffect(() => {
     if (status !== "ready" || !user) return;
     api("/me")
-      .then((d) => setProgress(d.progress))
+      .then((d) => {
+        setProgress(d.progress);
+        setBadges(d.badges || null);
+        setCosmeticsState(d.cosmetics || null);
+      })
       .catch(() => {});
   }, [status, user]);
+
+  // Equip unlocked items ({ cardBack?, felt?, frame? }). Shows the change right away.
+  const saveCosmetics = useCallback(
+    async (change) => {
+      const before = cosmetics;
+      setCosmeticsState((c) => ({ ...(c || {}), ...change }));
+      try {
+        const d = await api("/cosmetics", { method: "POST", body: change });
+        setCosmeticsState(d.cosmetics);
+      } catch (err) {
+        setCosmeticsState(before);
+        throw err;
+      }
+    },
+    [cosmetics]
+  );
 
   // XP after every round the player finishes.
   useEffect(() => {
@@ -266,6 +289,9 @@ export function AccountProvider({ children }) {
     acceptTerms,
     deleteAccount,
     progress,
+    badges,
+    cosmetics,
+    saveCosmetics,
     award,
     clearAward,
     celebrateLevelUp,
@@ -292,7 +318,7 @@ export function AccountProvider({ children }) {
               className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-2xl"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg">
-                {n.type === "invite" ? "🃏" : "👋"}
+                {n.type === "invite" ? <Spade size={18} /> : <UserPlus size={18} />}
               </span>
               <p className="min-w-0 flex-1 text-sm">
                 {n.type === "invite" ? (
@@ -322,7 +348,7 @@ export function AccountProvider({ children }) {
                 aria-label="Dismiss"
                 className="rounded-lg px-1.5 py-1 text-fg-subtle hover:text-fg"
               >
-                ✕
+                <X size={16} />
               </button>
             </motion.div>
           ))}

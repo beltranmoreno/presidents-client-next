@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ErrorNote, inputClass } from "@/components/ui/controls";
 import { useAccount } from "./AccountProvider";
+import { TriangleAlert } from "lucide-react";
 
 // The confirmation: what goes, and the password (or typed username) to prove it's you.
 const ConfirmDialog = ({ user, hasPassword, onClose, onDeleted }) => {
@@ -59,8 +60,8 @@ const ConfirmDialog = ({ user, hasPassword, onClose, onDeleted }) => {
         exit={{ y: 30, scale: 0.97, opacity: 0 }}
         transition={{ type: "spring", stiffness: 380, damping: 30 }}
       >
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft text-2xl" aria-hidden>
-          ⚠️
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft text-danger-soft-fg" aria-hidden>
+          <TriangleAlert size={22} />
         </div>
         <h2 id="delete-title" className="text-xl font-bold">
           Delete {handle}?

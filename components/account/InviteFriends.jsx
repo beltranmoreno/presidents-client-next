@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import socket from "@/utils/socket";
 import { api } from "@/utils/auth";
 import { useAccount } from "./AccountProvider";
+import { Check } from "lucide-react";
 
 // In the lobby: online friends, one tap to invite them to this table.
 const InviteFriends = () => {
@@ -79,7 +80,7 @@ const InviteFriends = () => {
                     disabled={state === "sending" || state === "sent"}
                     className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg transition hover:bg-primary-hover disabled:bg-surface-muted disabled:text-fg-muted"
                   >
-                    {state === "sent" ? "Invited ✓" : state === "sending" ? "…" : "Invite"}
+                    {state === "sent" ? <span className="inline-flex items-center gap-1">Invited <Check size={13} /></span> : state === "sending" ? "…" : "Invite"}
                   </button>
                 </motion.li>
               );

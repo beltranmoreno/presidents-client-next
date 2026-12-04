@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { tierFor } from "@/utils/levels";
+import { unlocksBetween } from "@/utils/cosmetics";
+import { CardBack } from "./CosmeticParts";
 
 const DURATION = 4200;
 const SPARKS = ["--gold", "--primary", "--card-red", "--success"];
@@ -34,6 +36,44 @@ const Sparks = () => {
   rays spin, sparks fly, and a new rank name gets its own line.
   levelUp: { from, to } (level numbers) or null.
 */
+// What this level-up unlocked: card backs, tables, frames and emotes.
+const Unlocks = ({ from, to }) => {
+  const items = unlocksBetween(from, to);
+  if (!items.length) return null;
+  return (
+    <motion.div
+      className="mt-6 flex flex-col items-center gap-2"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 1.6 }}
+    >
+      <p className="text-xs font-semibold uppercase tracking-widest text-gold">Unlocked</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        {items.map((i, n) => (
+          <motion.span
+            key={`${i.kind}-${i.id}`}
+            className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 1.7 + n * 0.1, type: "spring", stiffness: 500, damping: 18 }}
+          >
+            {i.kind === "Card back" ? (
+              <CardBack id={i.id} className="h-5 w-3.5 rounded-[3px]" />
+            ) : i.kind === "Emote" ? (
+              <i.Icon size={16} className={i.tone} />
+            ) : (
+              <span className="h-4 w-4 rounded-full" style={{ background: i.swatch || i.bg }} />
+            )}
+            <span>
+              {i.name} <span className="text-fg-subtle">· {i.kind}</span>
+            </span>
+          </motion.span>
+        ))}
+      </div>
+    </motion.div>
+  );
+};
+
 const LevelUpOverlay = ({ levelUp, onDone }) => {
   useEffect(() => {
     if (!levelUp) return;
@@ -145,6 +185,7 @@ const LevelUpOverlay = ({ levelUp, onDone }) => {
                   <>Keep climbing, {tier.name}.</>
                 )}
               </motion.p>
+              <Unlocks from={levelUp.from} to={to} />
               <p className="mt-8 text-xs text-fg-subtle">Tap anywhere to continue</p>
             </div>
           </motion.div>

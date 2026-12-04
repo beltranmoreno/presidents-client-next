@@ -29,7 +29,14 @@ const StatsView = ({ stats }) => {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile label="Rounds" value={stats.rounds} hint={`${stats.games} game${stats.games === 1 ? "" : "s"}`} />
+        <Tile
+          label="Rounds"
+          value={stats.rounds}
+          hint={
+            `${stats.games} game${stats.games === 1 ? "" : "s"}` +
+            (stats.matchesWon ? ` · ${stats.matchesWon} match${stats.matchesWon === 1 ? "" : "es"} won` : "")
+          }
+        />
         <Tile label="Avg points" value={fmtPoints(stats.avgPoints)} hint="per round, +2 to −2" />
         <Tile label="President" value={`${stats.presidentRate}%`} hint={`${stats.titles.President} time${stats.titles.President === 1 ? "" : "s"}`} />
         <Tile label="Streak" value={streak} hint="current" />
@@ -38,7 +45,7 @@ const StatsView = ({ stats }) => {
       <div>
         <h3 className="mb-2 text-sm font-semibold">Titles</h3>
         <div className="space-y-1.5">
-          {TITLES.map(({ title, icon }, i) => {
+          {TITLES.map(({ title, icon: Icon }, i) => {
             const n = stats.titles[title] || 0;
             return (
               <div
@@ -46,8 +53,9 @@ const StatsView = ({ stats }) => {
                 className="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-2 text-sm"
                 title={`${title}: ${n} of ${stats.rounds} rounds`}
               >
-                <span className="truncate text-fg-muted">
-                  <span aria-hidden>{icon}</span> {title}
+                <span className="flex min-w-0 items-center gap-1.5 text-fg-muted">
+                  <Icon aria-hidden size={14} className="shrink-0" />
+                  <span className="truncate">{title}</span>
                 </span>
                 <div className="h-3 rounded-full bg-surface-muted">
                   <motion.div
@@ -66,7 +74,9 @@ const StatsView = ({ stats }) => {
 
       {stats.recent?.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Last {stats.recent.length} rounds</h3>
+          <h3 className="mb-2 text-sm font-semibold">
+            {stats.recent.length === 1 ? "Last round" : `Last ${stats.recent.length} rounds`}
+          </h3>
           <div className="flex flex-wrap gap-1.5">
             {stats.recent.map((r, i) => {
               const t = TITLES.find((x) => x.title === r.title);
@@ -76,7 +86,7 @@ const StatsView = ({ stats }) => {
                   title={`${r.title} · ${new Date(r.at).toLocaleDateString()}`}
                   className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${t?.tone || ""}`}
                 >
-                  <span aria-hidden>{t?.icon}</span>
+                  {t && <t.icon aria-hidden size={12} />}
                   {r.title}
                 </span>
               );
