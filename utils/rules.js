@@ -17,6 +17,9 @@ export const DEFAULT_OPTIONS = {
   cardExchange: true,
   chooseExchangeCards: false,
   twoOfHeartsClears: true,
+  goingOutClears: false,
+  matchType: "endless",
+  matchTarget: 0,
   turnSeconds: 30,
 };
 
@@ -42,4 +45,21 @@ export const OPTION_LABELS = {
     label: "2♥ clears",
     help: "The 2 of Hearts, played alone, beats anything (even pairs or triples) and clears the trick.",
   },
+  goingOutClears: {
+    label: "Going out clears",
+    help: "When a player plays their last card, the pile clears and the next player still in the round leads.",
+  },
 };
+
+// Match length the creator picks. Targets for each type, with the default first.
+export const MATCH_TYPES = {
+  endless: { label: "Endless", help: "Play round after round for as long as you like." },
+  rounds: { label: "Rounds", help: "The most title points after the last round wins.", targets: [5, 3, 10] },
+  points: { label: "Points", help: "First to reach the target in title points wins.", targets: [10, 5, 15] },
+};
+
+// "Best of 5 rounds", "First to 10 points", or null for endless.
+export function matchLabel(match) {
+  if (!match || match.type === "endless") return null;
+  return match.type === "rounds" ? `${match.target} rounds` : `First to ${match.target} points`;
+}

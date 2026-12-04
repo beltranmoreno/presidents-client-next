@@ -1,6 +1,9 @@
 import React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
+import XpAward from "@/components/account/XpAward";
+import { Trophy } from "lucide-react";
+import { matchLabel } from "@/utils/rules";
 
 const ICONS = {
   President: { viewBox: "0 0 576 512", d: "M309 106c11.4-7 19-19.7 19-34c0-22.1-17.9-40-40-40s-40 17.9-40 40c0 14.4 7.6 27 19 34L209.7 220.6c-9.1 18.2-32.7 23.4-48.6 10.7L72 160c5-6.7 8-15 8-24c0-22.1-17.9-40-40-40S0 113.9 0 136s17.9 40 40 40c.2 0 .5 0 .7 0L86.4 427.4c5.5 30.4 32 52.6 63 52.6l277.2 0c30.9 0 57.4-22.1 63-52.6L535.3 176c.2 0 .5 0 .7 0c22.1 0 40-17.9 40-40s-17.9-40-40-40s-40 17.9-40 40c0 9 3 17.3 8 24l-89.1 71.3c-15.9 12.7-39.5 7.5-48.6-10.7L309 106z", className: "animate-bounce text-gold" },
@@ -40,13 +43,29 @@ const GameOverScreen = ({
   myPlayerId,
   round,
   onPlayAgain,
+  award,
+  match, // { type, target, number, over, winnerId, standings } in rounds / points games
 }) => {
+  if (match?.over) {
+    return (
+      <MatchOver
+        match={match}
+        players={players}
+        playAgainVotes={playAgainVotes}
+        myPlayerId={myPlayerId}
+        onPlayAgain={onPlayAgain}
+        award={award}
+      />
+    );
+  }
   const iVoted = playAgainVotes.includes(myPlayerId);
   const waitingOn = players.filter(
     (p) => !p.isBot && p.connected && !playAgainVotes.includes(p.id)
   );
 
-  const standings = Object.entries(leaderboard || {})
+  const standings = match
+    ? match.standings
+    : Object.entries(leaderboard || {})
     .map(([id, entry]) => ({
       id,
       name: entry.name,
@@ -71,7 +90,8 @@ const GameOverScreen = ({
         transition={{ delay: 0.1 }}
         className="text-xs font-semibold uppercase tracking-widest text-fg-subtle"
       >
-        Round {round}
+        {match?.type === "rounds" ? `Round ${round} of ${match.target}` : `Round ${round}`}
+        {match?.type === "points" && ` · ${matchLabel(match)}`}
       </motion.p>
       <motion.h2
         initial={{ opacity: 0, scale: 0.6 }}
@@ -124,20 +144,37 @@ const GameOverScreen = ({
         ))}
       </div>
 
-      {round > 1 && standings.length > 0 && (
+      <XpAward award={award} delay={after} />
+
+      {(match || round > 1) && standings.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: after }}
           className="mt-5 w-full rounded-xl border border-border p-4"
         >
-          <h3 className="mb-2 text-sm font-semibold">Leaderboard · {round} rounds</h3>
+          <h3 className="mb-2 text-sm font-semibold">
+            {match ? (match.type === "points" ? `Race to ${match.target} points` : "Match standings") : `Leaderboard · ${round} rounds`}
+          </h3>
           {standings.map((s) => (
-            <div key={s.id} className="flex justify-between border-b py-1 text-sm last:border-none">
-              <span>{s.name}</span>
-              <span className="text-fg-subtle">
-                {s.results.filter((t) => t === "President").length}× President · {s.points} pts
-              </span>
+            <div key={s.id} className="border-b py-1.5 text-sm last:border-none">
+              <div className="flex justify-between">
+                <span>{s.name}</span>
+                <span className="text-fg-subtle">
+                  {s.presidents ?? s.results.filter((t) => t === "President").length}× President ·{" "}
+                  <b className="text-fg">{s.points}</b> pts
+                </span>
+              </div>
+              {match?.type === "points" && (
+                <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-muted">
+                  <motion.div
+                    className="h-full rounded-full bg-gold"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.max(0, Math.min(100, (s.points / match.target) * 100))}%` }}
+                    transition={{ delay: after + 0.2, duration: 0.6 }}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </motion.div>
@@ -163,6 +200,87 @@ const GameOverScreen = ({
           Exit
         </Link>
       </motion.div>
+      {iVoted && waitingOn.length > 0 && (
+        <p className="mt-4 text-sm text-fg-muted">Waiting for {waitingOn.map((p) => p.name).join(", ")}…</p>
+      )}
+    </div>
+  );
+};
+
+// End of a rounds / points match: the winner, final standings, and a rematch.
+const MatchOver = ({ match, players, playAgainVotes, myPlayerId, onPlayAgain, award }) => {
+  const iVoted = playAgainVotes.includes(myPlayerId);
+  const waitingOn = players.filter((p) => !p.isBot && p.connected && !playAgainVotes.includes(p.id));
+  const winner = match.standings[0];
+  const iWon = match.winnerId === myPlayerId;
+  return (
+    <div className="relative flex flex-col items-center">
+      <Confetti delay={0.5} />
+      <motion.div
+        initial={{ scale: 0, rotate: -30 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={{ type: "spring", stiffness: 260, damping: 12, delay: 0.1 }}
+        className="relative mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-gold/20 text-gold"
+      >
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 rounded-full border-2 border-gold"
+          animate={{ scale: [1, 1.5], opacity: [0.7, 0] }}
+          transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.6 }}
+        />
+        <Trophy size={40} strokeWidth={2} />
+      </motion.div>
+      <p className="text-xs font-semibold uppercase tracking-widest text-fg-subtle">
+        Match over · {match.standings[0]?.rounds ?? ""} rounds
+      </p>
+      <motion.h2
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="mt-1 text-center text-3xl font-extrabold"
+      >
+        {iWon ? "You win the match!" : `${winner?.name} wins!`}
+      </motion.h2>
+
+      <ol className="mt-6 w-full space-y-2">
+        {match.standings.map((s, i) => (
+          <motion.li
+            key={s.id}
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 + i * 0.12, type: "spring", stiffness: 400, damping: 28 }}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${
+              i === 0 ? "bg-gold/25 ring-1 ring-gold/60" : "bg-surface-muted"
+            } ${s.id === myPlayerId ? "outline outline-2 outline-primary" : ""}`}
+          >
+            <span className="w-6 text-center text-lg font-black tabular-nums text-fg-muted">{s.rank}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {s.name}
+              {s.id === myPlayerId && <span className="ml-1.5 text-xs font-medium text-primary-text">(you)</span>}
+            </span>
+            <span className="text-xs text-fg-subtle">{s.presidents}× President</span>
+            <span className="w-14 text-right font-bold tabular-nums">{s.points} pts</span>
+          </motion.li>
+        ))}
+      </ol>
+
+      <XpAward award={award} delay={0.9} />
+
+      <div className="mt-6 flex w-full gap-3">
+        <button
+          onClick={onPlayAgain}
+          disabled={iVoted}
+          className="flex-1 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-fg shadow-lg shadow-primary/25 transition hover:bg-primary-hover disabled:opacity-60 disabled:shadow-none"
+        >
+          {iVoted ? "Ready!" : "Rematch"}
+        </button>
+        <Link
+          href="/"
+          className="flex-1 rounded-xl px-6 py-3 text-center font-semibold text-primary-text outline outline-2 outline-primary-text transition hover:bg-primary-soft"
+        >
+          Exit
+        </Link>
+      </div>
       {iVoted && waitingOn.length > 0 && (
         <p className="mt-4 text-sm text-fg-muted">Waiting for {waitingOn.map((p) => p.name).join(", ")}…</p>
       )}

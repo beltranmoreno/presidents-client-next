@@ -6,6 +6,7 @@ import Card from "@/components/cards/Card";
 import Seat from "@/components/players/Seat";
 import TurnTimer from "@/components/timer/TurnTimer";
 import { cardKey } from "@/utils/rules";
+import { feltStyle } from "@/utils/cosmetics";
 
 const CENTER = { x: 50, y: 50 };
 const RADIUS = { x: 46, y: 46 };
@@ -27,7 +28,8 @@ const MY_POSITION = { left: `${CENTER.x}%`, top: `${CENTER.y + RADIUS.y}%` };
 let playSeq = 0;
 const jitter = () => Math.round((Math.random() - 0.5) * 16);
 
-const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = false }) => {
+// felt: the viewer's table colour; emotes: { playerId: { emoji, key } } showing now.
+const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = false, felt, emotes = {} }) => {
   const seatRefs = useRef({});
   const pileRef = useRef(null);
   const [pile, setPile] = useState([]); // plays in the current trick, oldest first
@@ -94,11 +96,15 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealSig]);
 
-  // The 2♥ clears the trick before it is ever shown: fly it in from whoever played it.
+  // A clear (2♥, or going out with that house rule) empties the pile before the
+  // cards are ever shown: fly them in from whoever played them.
   const [burst, setBurst] = useState(null);
   useEffect(() => {
     if (!clearBurst) return;
-    setBurst({ ...clearBurst, origin: originOf(clearBurst.playerId) });
+    // The cards that cleared it: the 2♥, or a player's last card (going out clears).
+    const cards = clearBurst.cards?.length ? clearBurst.cards : [{ rank: "2", suit: "Hearts" }];
+    const wild = cards.length === 1 && cards[0].rank === "2" && cards[0].suit === "Hearts";
+    setBurst({ ...clearBurst, cards, wild, origin: originOf(clearBurst.playerId) });
     const t = setTimeout(() => setBurst(null), 1400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,7 +119,7 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = 
     <div className="relative h-full w-full">
       <div className="absolute inset-x-9 top-10 bottom-12 sm:inset-x-14">
         {/* Felt */}
-        <div className="felt absolute inset-[6%] rounded-[50%]" />
+        <div className="felt absolute inset-[6%] rounded-[50%] transition-[background] duration-500" style={feltStyle(felt)} />
 
         {/* Center: the pile */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -173,11 +179,15 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = 
                   transition={{ duration: 0.6, ease: "easeOut" }}
                 >
                   <motion.div
-                    className="absolute -inset-6 rounded-full bg-card-red/40 blur-xl"
+                    className={`absolute -inset-6 rounded-full blur-xl ${burst.wild ? "bg-card-red/40" : "bg-gold/40"}`}
                     animate={{ scale: [0.5, 1.6], opacity: [1, 0] }}
                     transition={{ duration: 0.9, delay: 0.4 }}
                   />
-                  <Card rank="2" suit="Hearts" size="pile" />
+                  <div className="flex -space-x-8 sm:-space-x-10">
+                    {burst.cards.map((c) => (
+                      <Card key={cardKey(c)} rank={c.rank} suit={c.suit} size="pile" />
+                    ))}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -223,6 +233,7 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = 
             skipped={skippedId === p.id}
             deadline={gameState.turnDeadline}
             totalSeconds={gameState.options?.turnSeconds}
+            emote={emotes[p.id]}
           />
         ))}
         {me && (
@@ -235,6 +246,7 @@ const Table = ({ gameState, myPlayerId, skippedId, clearBurst, myTurn, thrown = 
             skipped={skippedId === me.id}
             deadline={gameState.turnDeadline}
             totalSeconds={gameState.options?.turnSeconds}
+            emote={emotes[me.id]}
           />
         )}
       </div>

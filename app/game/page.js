@@ -11,8 +11,14 @@ import Table from "@/components/table/Table";
 import Hand from "@/components/hand/Hand";
 import CopyButton from "@/components/buttons/CopyButton";
 import GameOverScreen from "@/components/GameOverScreen";
+import GameToast, { TOAST_MS } from "@/components/GameToast";
+import EmotePicker from "@/components/account/EmotePicker";
+import { matchLabel } from "@/utils/rules";
+import { Trophy } from "lucide-react";
 import NavBar from "@/components/nav/NavBar";
 import ShareGame from "@/components/share/ShareGame";
+import InviteFriends from "@/components/account/InviteFriends";
+import { useAccount } from "@/components/account/AccountProvider";
 
 const RANK_LABEL = { Ace: "A", King: "K", Queen: "Q", Jack: "J" };
 
@@ -52,6 +58,7 @@ const Game = () => {
   const [toasts, setToasts] = useState([]);
   const [skippedId, setSkippedId] = useState(null);
   const [clearBurst, setClearBurst] = useState(null);
+  const [emotes, setEmotes] = useState({}); // playerId -> { id, key } while showing
   // End of round: "landed" (final play on the table) → "thrown" (leftover cards
   // thrown in) → "results" (rankings overlay). "none" while playing.
   const [endStage, setEndStage] = useState("none");
@@ -61,10 +68,10 @@ const Game = () => {
   const [connection, setConnection] = useState({ conStatus: "connecting", message: "Connecting..." });
   const toastId = useRef(0);
 
-  const pushToast = useCallback((message) => {
+  const pushToast = useCallback((message, type) => {
     const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+    setToasts((t) => [...t.slice(-3), { id, message, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
   }, []);
 
   useEffect(() => {
@@ -102,13 +109,15 @@ const Game = () => {
     };
     const onEvent = (event) => {
       // "The round is over!" is already obvious on screen.
-      if (event.message && event.type !== "round_end") pushToast(event.message);
+      if (event.message && event.type !== "round_end") pushToast(event.message, event.type);
       if (event.type === "skip") {
         setSkippedId(event.playerId);
         setTimeout(() => setSkippedId((id) => (id === event.playerId ? null : id)), 2500);
       }
       // A 2♥ that ends the round already sits on the pile; no extra burst.
-      if (event.type === "clear" && phaseRef.current !== "round_over") setClearBurst({ id: Date.now(), playerId: event.playerId });
+      if (event.type === "clear" && phaseRef.current !== "round_over") {
+        setClearBurst({ id: Date.now(), playerId: event.playerId, cards: event.cards });
+      }
       if (event.type === "round_start") {
         setSelected([]);
         setPlayError("");
@@ -120,6 +129,12 @@ const Game = () => {
     socket.on("connect_error", onConnectError);
     socket.on("gameState", onState);
     socket.on("gameEvent", onEvent);
+    const onEmote = ({ playerId, id }) => {
+      const key = `${playerId}-${Date.now()}`;
+      setEmotes((m) => ({ ...m, [playerId]: { id, key } }));
+      setTimeout(() => setEmotes((m) => (m[playerId]?.key === key ? { ...m, [playerId]: undefined } : m)), 2600);
+    };
+    socket.on("emote", onEmote);
 
     if (socket.connected) onConnect();
     else socket.connect();
@@ -130,6 +145,7 @@ const Game = () => {
       socket.off("connect_error", onConnectError);
       socket.off("gameState", onState);
       socket.off("gameEvent", onEvent);
+      socket.off("emote", onEmote);
     };
   }, [router, pushToast]);
 
@@ -146,6 +162,11 @@ const Game = () => {
   }, [isMyTurn]);
 
   const phase = gameState?.phase;
+  // XP from this round (arrives just after it ends); forgotten when the next round starts.
+  const { award, clearAward, cosmetics, progress } = useAccount() || {};
+  useEffect(() => {
+    if (phase && phase !== "round_over") clearAward?.();
+  }, [phase, clearAward]);
   const hasLeftovers = (gameState?.revealedHands?.length ?? 0) > 0;
   useEffect(() => {
     const was = prevPhase.current;
@@ -268,6 +289,7 @@ const Game = () => {
             </AnimatePresence>
           </div>
           <ShareGame link={shareLink} />
+          <InviteFriends />
         </div>
       </div>
     );
@@ -350,6 +372,30 @@ const Game = () => {
             clearBurst={clearBurst}
             myTurn={myTurn}
             thrown={endStage === "thrown" || endStage === "results"}
+            felt={cosmetics?.felt}
+            emotes={emotes}
+          />
+
+          {/* Match progress */}
+          {gameState.match && (
+            <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded-full border border-border bg-surface/90 px-2.5 py-1 text-xs font-medium text-fg-muted shadow-sm backdrop-blur">
+              <Trophy size={13} className="text-gold" />
+              {gameState.match.type === "rounds"
+                ? `Round ${Math.min(gameState.round, gameState.match.target)} of ${gameState.match.target}`
+                : matchLabel(gameState.match)}
+              {gameState.match.standings[0] && gameState.match.standings[0].points > 0 && (
+                <span className="text-fg-subtle">
+                  · {gameState.match.standings[0].name} {gameState.match.standings[0].points}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Emotes */}
+          <EmotePicker
+            level={progress?.level || 1}
+            onSend={(id) => socket.emit("emote", { id }, (res) => res?.error && setPlayError(res.error))}
+            className="absolute bottom-2 right-2 z-20"
           />
 
           {/* Errors float over the bottom of the table so nothing shifts. */}
@@ -479,20 +525,10 @@ const Game = () => {
         </div>
 
         {/* Event toasts */}
-        <div className="fixed right-2 top-14 z-30 w-72 max-w-[calc(100vw-1rem)] space-y-2">
+        <div className="pointer-events-none fixed right-2 top-14 z-30 w-80 max-w-[calc(100vw-1rem)] space-y-2">
           <AnimatePresence initial={false}>
             {toasts.map((t) => (
-              <motion.div
-                key={t.id}
-                layout
-                initial={{ opacity: 0, x: 60, scale: 0.9 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 60 }}
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                className="rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning-soft-fg shadow-lg"
-              >
-                {t.message}
-              </motion.div>
+              <GameToast key={t.id} toast={t} />
             ))}
           </AnimatePresence>
         </div>
@@ -522,6 +558,8 @@ const Game = () => {
                   myPlayerId={myPlayerId}
                   round={gameState.round}
                   onPlayAgain={playAgain}
+                  award={award}
+                  match={gameState.match}
                 />
               </motion.div>
             </motion.div>

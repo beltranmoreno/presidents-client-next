@@ -3,6 +3,7 @@ import Card from "@/components/cards/Card";
 import PageShell from "@/components/ui/PageShell";
 import Ladder from "@/components/ui/Ladder";
 import { Panel } from "@/components/ui/controls";
+import { Crown, House, Layers, Shuffle, Timer, Trophy } from "lucide-react";
 
 export const metadata = { title: "Rules · Presidents" };
 
@@ -12,7 +13,7 @@ const SUITS = ["Clubs", "Diamonds", "Spades", "Hearts"];
 const Section = ({ icon, title, children }) => (
   <Panel>
     <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-      <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-base">
+      <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary-soft-fg">
         {icon}
       </span>
       {title}
@@ -52,7 +53,7 @@ export default function Rules() {
           </p>
         </Section>
 
-        <Section icon="🔁" title="Playing a trick">
+        <Section icon={<Layers size={16} />} title="Playing a trick">
           <List>
             <li>The leader plays a single, pair, triple or four of a kind of one rank. The leader can&apos;t pass.</li>
             <li>Going clockwise, each player must play the <b>same number of cards</b> at the <b>same or a higher rank</b>, or pass.</li>
@@ -71,14 +72,14 @@ export default function Rules() {
           </div>
         </Section>
 
-        <Section icon="👑" title="Titles">
+        <Section icon={<Crown size={16} />} title="Titles">
           <div className="py-2">
             <Ladder />
           </div>
           <p>First out is the <b>President</b>, second the <b>Vice President</b>, second-to-last the <b>Vice Scum</b> and last the <b>Scum</b>. Everyone else is Neutral. With 2 players there&apos;s only President and Scum; with 3, the middle player is Neutral.</p>
         </Section>
 
-        <Section icon="🔀" title="Leading and card exchange">
+        <Section icon={<Shuffle size={16} />} title="Leading and card exchange">
           <List>
             <li>Round 1: whoever holds the 3♣ leads.</li>
             <li>Later rounds: the Scum leads.</li>
@@ -87,11 +88,25 @@ export default function Rules() {
           </List>
         </Section>
 
-        <Section icon="⏱️" title="Turn timer">
+        <Section icon={<Trophy size={16} />} title="Matches">
+          <p>Whoever creates the game picks how long it lasts:</p>
+          <List>
+            <Rule name="Endless">play round after round for as long as you like.</Rule>
+            <Rule name="Rounds">3, 5 or 10 rounds. The most title points at the end wins.</Rule>
+            <Rule name="Points">first to 5, 10 or 15 title points wins.</Rule>
+          </List>
+          <p>
+            Each round scores President <b>+2</b>, Vice President <b>+1</b>, Neutral <b>0</b>, Vice Scum <b>−1</b> and Scum{" "}
+            <b>−2</b>. Ties go to whoever was President more often. The match winner earns bonus XP, and anyone can start a
+            rematch.
+          </p>
+        </Section>
+
+        <Section icon={<Timer size={16} />} title="Turn timer">
           <p>If your time runs out you automatically pass, or play your lowest card if you were leading.</p>
         </Section>
 
-        <Section icon="🏠" title="House rules">
+        <Section icon={<House size={16} />} title="House rules">
           <p>Chosen when creating a game.</p>
           <List>
             <Rule name="Re-enter after passing" def="off by default">passing only skips your turn, so you can play again later in the trick.</Rule>
@@ -99,6 +114,7 @@ export default function Rules() {
             <Rule name="Card exchange" def="on by default">the exchange between titles described above.</Rule>
             <Rule name="President chooses cards to give back" def="off by default">the President and Vice President pick the cards they return instead of giving their lowest automatically. If time runs out, the lowest cards are given.</Rule>
             <Rule name="2♥ clears" def="on by default">when off, the 2♥ is just a normal 2.</Rule>
+            <Rule name="Going out clears" def="off by default">when a player plays their last card, the pile clears and the next player still in the round leads. Nobody gets to answer that last play.</Rule>
             <Rule name="Turn timer" def="30s by default">15, 30 or 60 seconds, or no timer.</Rule>
           </List>
         </Section>

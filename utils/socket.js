@@ -1,16 +1,20 @@
-import { io } from 'socket.io-client';
-
-const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000"; // Fallback to localhost if env is not set
-
-// const socket = io('http://localhost:4000', {
-//   autoConnect: false, // Prevent automatic connection
-// });
+import { io } from "socket.io-client";
+import { getToken } from "./auth";
+import { backendUrl } from "./config";
 
 const socket = io(backendUrl, {
-  autoConnect: false, // Prevent automatic connection
-  secure: true,
+  autoConnect: false, // Pages connect when they need it.
   transports: ["websocket", "polling"],
+  // Sent on every (re)connect so the server knows who this is.
+  auth: (cb) => cb({ token: getToken() }),
 });
 
-export default socket;
+// Reconnect so the server picks up a new session (after sign in / sign out).
+export function reconnectSocket() {
+  if (socket.connected || socket.active) {
+    socket.disconnect();
+    socket.connect();
+  }
+}
 
+export default socket;

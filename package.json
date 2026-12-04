@@ -12,7 +12,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "better-auth": "^1.7.29",
     "ldrs": "^1.0.2",
+    "lucide-react": "^1.87.0",
     "motion": "^12.43.0",
     "next": "14.2.13",
     "react": "^18",

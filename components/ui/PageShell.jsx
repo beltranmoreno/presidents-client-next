@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 import { MotionConfig, motion } from "motion/react";
+import SiteFooter from "./SiteFooter";
 
 export const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 16 },
@@ -40,6 +41,8 @@ const PageShell = ({ title, subtitle, children, width = "max-w-md" }) => (
         </motion.header>
 
         {children}
+
+        <SiteFooter className="mt-16" />
       </div>
     </main>
   </MotionConfig>

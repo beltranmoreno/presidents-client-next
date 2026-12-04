@@ -1,10 +1,12 @@
 "use client";
 import React, { useState } from "react";
+import { useAccount } from "@/components/account/AccountProvider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import socket from "@/utils/socket";
-import { DEFAULT_OPTIONS, OPTION_LABELS } from "@/utils/rules";
+import { Bot } from "lucide-react";
+import { DEFAULT_OPTIONS, MATCH_TYPES, OPTION_LABELS } from "@/utils/rules";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import {
   ErrorNote,
@@ -59,7 +61,7 @@ const SeatPreview = ({ numPlayers, numBots, name }) => {
                   : "border-dashed border-border text-fg-subtle"
               }`}
             >
-              {kind === "you" ? (name.trim()[0] || "You").toUpperCase().slice(0, 3) : kind === "bot" ? "🤖" : "+"}
+              {kind === "you" ? (name.trim()[0] || "You").toUpperCase().slice(0, 3) : kind === "bot" ? <Bot size={20} aria-label="Bot" /> : "+"}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -75,6 +77,10 @@ const SeatPreview = ({ numPlayers, numBots, name }) => {
 
 const CreateGame = () => {
   const [name, setName] = useState("");
+  // Signed-in players play under their username; guests pick a nickname.
+  const { user, status } = useAccount() || {};
+  const member = !!(user && !user.isGuest && user.username);
+  const nickname = member ? user.username : name;
   const [numPlayers, setNumPlayers] = useState(4);
   const [numBots, setNumBots] = useState(0);
   const [botDifficulty, setBotDifficulty] = useState("medium");
@@ -97,7 +103,7 @@ const CreateGame = () => {
 
     socket.emit(
       "createGame",
-      { name: name.trim(), numPlayers, numBots, botDifficulty, options },
+      { name: nickname.trim(), numPlayers, numBots, botDifficulty, options },
       (response) => {
         setSubmitting(false);
         if (!response || response.error) {
@@ -114,25 +120,38 @@ const CreateGame = () => {
   return (
     <PageShell title="Create a game" subtitle="Set up the table, then share the code with your friends.">
       <form onSubmit={handleCreateGame} className="space-y-4">
-        <motion.div {...fadeUp(0.1)}>
-          <Panel>
-            <Field label="Your nickname">
-              <input
-                type="text"
-                placeholder="e.g. Jimmy"
-                required
-                maxLength={20}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-          </Panel>
-        </motion.div>
+        {status !== "loading" && (
+          <motion.div {...fadeUp(0.1)}>
+            <Panel>
+              {member ? (
+                <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">
+                  {user.username[0].toUpperCase()}
+                </span>
+                <p className="text-sm text-fg-muted">
+                  Playing as <b className="text-fg">@{user.username}</b>
+                </p>
+              </div>
+              ) : (
+                <Field label="Your nickname">
+                  <input
+                    type="text"
+                    placeholder="e.g. Jimmy"
+                    required
+                    maxLength={20}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              )}
+            </Panel>
+          </motion.div>
+        )}
 
         <motion.div {...fadeUp(0.15)}>
           <Panel title="Table">
-            <SeatPreview numPlayers={numPlayers} numBots={numBots} name={name} />
+            <SeatPreview numPlayers={numPlayers} numBots={numBots} name={nickname} />
             <div className="mt-5 space-y-4">
               <Stepper label="Players" hint="2 to 8, including you" value={numPlayers} min={2} max={8} onChange={setPlayers} />
               <Stepper
@@ -167,6 +186,46 @@ const CreateGame = () => {
                 )}
               </AnimatePresence>
             </div>
+          </Panel>
+        </motion.div>
+
+        <motion.div {...fadeUp(0.18)}>
+          <Panel title="Match length">
+            <Segmented
+              name="match-type"
+              value={options.matchType}
+              onChange={(type) =>
+                setOptions({ ...options, matchType: type, matchTarget: MATCH_TYPES[type].targets?.[0] ?? 0 })
+              }
+              options={Object.entries(MATCH_TYPES).map(([value, t]) => ({ value, label: t.label }))}
+            />
+            <AnimatePresence initial={false}>
+              {MATCH_TYPES[options.matchType].targets && (
+                <motion.div
+                  key={options.matchType}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="pt-3">
+                    <Segmented
+                      name="match-target"
+                      value={options.matchTarget}
+                      onChange={(target) => setOptions({ ...options, matchTarget: target })}
+                      options={[...MATCH_TYPES[options.matchType].targets]
+                        .sort((a, b) => a - b)
+                        .map((t) => ({ value: t, label: options.matchType === "rounds" ? `${t} rounds` : `${t} points` }))}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <p className="mt-2 text-xs text-fg-subtle">
+              {MATCH_TYPES[options.matchType].help}
+              {options.matchType !== "endless" &&
+                " Titles score President +2, Vice President +1, Neutral 0, Vice Scum −1, Scum −2. The winner earns bonus XP."}
+            </p>
           </Panel>
         </motion.div>
 

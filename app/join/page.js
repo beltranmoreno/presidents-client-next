@@ -5,11 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import socket from "@/utils/socket";
+import { useAccount } from "@/components/account/AccountProvider";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import { ErrorNote, Field, Panel, inputClass, primaryButtonClass } from "@/components/ui/controls";
 
 const JoinGame = () => {
   const [name, setName] = useState("");
+  // Signed-in players play under their username; guests pick a nickname.
+  const { user, status } = useAccount() || {};
+  const member = !!(user && !user.isGuest && user.username);
+  const nickname = member ? user.username : name;
   const [gameCode, setGameCode] = useState("");
   const [fromLink, setFromLink] = useState(false);
   const [error, setError] = useState("");
@@ -26,9 +31,14 @@ const JoinGame = () => {
       setGameCode(codeFromURL.toUpperCase());
       setFromLink(true);
     }
-    // Focus whatever is still empty: the nickname when invited by link.
-    (codeFromURL ? nameRef : codeRef).current?.focus();
   }, []);
+
+  // Focus whatever is still empty: the nickname when invited by link (once we
+  // know whether there is one: signed-in players don't get the field).
+  useEffect(() => {
+    if (status === "loading") return;
+    (fromLink ? nameRef : codeRef).current?.focus();
+  }, [status, fromLink]);
 
   const handleJoinGame = (e) => {
     e.preventDefault();
@@ -38,7 +48,7 @@ const JoinGame = () => {
 
     socket.emit(
       "joinGame",
-      { name: name.trim(), gameCode: gameCode.trim().toUpperCase() },
+      { name: nickname.trim(), gameCode: gameCode.trim().toUpperCase() },
       (response) => {
         setSubmitting(false);
         if (!response || response.error) {
@@ -55,7 +65,13 @@ const JoinGame = () => {
   return (
     <PageShell
       title="Join a game"
-      subtitle={fromLink ? "You've been invited. Pick a nickname and take your seat." : "Enter the code your host shared with you."}
+      subtitle={
+        fromLink
+          ? member
+            ? "You've been invited. Take your seat."
+            : "You've been invited. Pick a nickname and take your seat."
+          : "Enter the code your host shared with you."
+      }
     >
       <form onSubmit={handleJoinGame} className="space-y-4">
         <motion.div {...fadeUp(0.1)}>
@@ -72,18 +88,29 @@ const JoinGame = () => {
                 className={`${inputClass} text-center font-mono text-2xl uppercase tracking-[0.3em]`}
               />
             </Field>
-            <Field label="Your nickname">
-              <input
-                type="text"
-                placeholder="e.g. Jimmy"
-                required
-                maxLength={20}
-                ref={nameRef}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-              />
-            </Field>
+            {status === "loading" ? null : member ? (
+              <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">
+                {user.username[0].toUpperCase()}
+              </span>
+              <p className="text-sm text-fg-muted">
+                Playing as <b className="text-fg">@{user.username}</b>
+              </p>
+            </div>
+            ) : (
+              <Field label="Your nickname">
+                <input
+                  type="text"
+                  placeholder="e.g. Jimmy"
+                  required
+                  maxLength={20}
+                  ref={nameRef}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+            )}
           </Panel>
         </motion.div>
 

@@ -1,4 +1,5 @@
 import React from "react";
+import LevelBadge from "@/components/account/LevelBadge";
 
 const Player = ({ player, currentPlayer, iAmPlayer, skipped = false, gameStarted = false }) => {
   const finished = player.finished;
@@ -16,9 +17,10 @@ const Player = ({ player, currentPlayer, iAmPlayer, skipped = false, gameStarted
       }`}
     >
       <div>
-        <p className="font-medium">
+        <p className="flex items-center gap-1.5 font-medium">
           {player.name}
-          {player.isBot && <span className="ml-1 text-xs text-fg-subtle">(bot)</span>}
+          {player.isBot && <span className="text-xs text-fg-subtle">(bot)</span>}
+          {player.level && <LevelBadge level={player.level} size="sm" />}
         </p>
         {gameStarted && !finished && <p className="text-sm">Cards: {player.cardCount}</p>}
         {finished && <p className="text-sm font-semibold">{finished.title}</p>}
