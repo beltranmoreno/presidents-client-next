@@ -7,6 +7,11 @@ import { AnimatePresence, motion } from "motion/react";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import { ErrorNote, Field, Panel, Segmented, inputClass, primaryButtonClass } from "@/components/ui/controls";
 import StatsView from "@/components/account/StatsView";
+import DeleteAccount from "@/components/account/DeleteAccount";
+import LevelBadge from "@/components/account/LevelBadge";
+import XpBar from "@/components/account/XpBar";
+import TermsCheckbox from "@/components/account/TermsCheckbox";
+import UsernameField, { useUsernameCheck, usernameBlocked } from "@/components/account/UsernameField";
 import { useAccount } from "@/components/account/AccountProvider";
 import { api } from "@/utils/auth";
 
@@ -78,16 +83,19 @@ const AccountForm = () => {
   const params = useSearchParams();
   const [mode, setMode] = useState(params.get("mode") === "signin" ? "signin" : "signup");
   const [form, setForm] = useState({ username: "", email: "", password: "", identifier: "" });
+  const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const usernameCheck = useUsernameCheck(mode === "signup" ? form.username : "");
 
   const submit = async (e) => {
     e.preventDefault();
+    if (mode === "signup" && usernameBlocked(usernameCheck)) return;
     setBusy(true);
     setError("");
     try {
-      if (mode === "signup") await signUp(form);
+      if (mode === "signup") await signUp({ ...form, acceptTerms: agree });
       else await signIn(form);
     } catch (err) {
       setError(err.message);
@@ -97,9 +105,13 @@ const AccountForm = () => {
   };
 
   const google = () => {
+    if (mode === "signup" && !agree) {
+      setError("Tick the box below to accept the Terms and Privacy Policy first.");
+      return;
+    }
     setError("");
     setBusy(true);
-    signInGoogle()
+    signInGoogle({ acceptTerms: mode === "signup" && agree })
       .catch((err) => !err.cancelled && setError(err.message))
       .finally(() => setBusy(false));
   };
@@ -158,18 +170,11 @@ const AccountForm = () => {
           >
             {mode === "signup" ? (
               <>
-                <Field label="Username" hint="3–20 letters, numbers, _ or . — friends find you by this.">
-                  <input
-                    className={inputClass}
-                    required
-                    minLength={3}
-                    maxLength={20}
-                    pattern="[A-Za-z0-9_.]+"
-                    autoComplete="username"
-                    value={form.username}
-                    onChange={set("username")}
-                  />
-                </Field>
+                <UsernameField
+                  value={form.username}
+                  onChange={(username) => setForm((f) => ({ ...f, username }))}
+                  check={usernameCheck}
+                />
                 <Field label="Email">
                   <input className={inputClass} type="email" required autoComplete="email" value={form.email} onChange={set("email")} />
                 </Field>
@@ -206,8 +211,13 @@ const AccountForm = () => {
             )}
           </motion.div>
         </AnimatePresence>
+        {mode === "signup" && <TermsCheckbox checked={agree} onChange={setAgree} />}
         <ErrorNote message={error} />
-        <button type="submit" disabled={busy} className={primaryButtonClass}>
+        <button
+          type="submit"
+          disabled={busy || (mode === "signup" && usernameBlocked(usernameCheck))}
+          className={primaryButtonClass}
+        >
           {busy ? "One moment…" : mode === "signup" ? "Create account" : "Sign in"}
         </button>
         <p className="text-center text-xs text-fg-subtle">
@@ -220,19 +230,25 @@ const AccountForm = () => {
   );
 };
 
-// Accounts made with Google have no username yet; friends need one to find you.
-const UsernamePicker = () => {
-  const { setUsername } = useAccount();
+// Accounts made with Google start without a username and haven't accepted the terms yet.
+const FinishSetup = ({ user }) => {
+  const { setUsername, acceptTerms } = useAccount();
+  const needsUsername = !user.username;
+  const needsTerms = !user.termsAccepted;
   const [value, setValue] = useState("");
+  const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const check = useUsernameCheck(needsUsername ? value : "");
 
   const submit = async (e) => {
     e.preventDefault();
+    if (needsUsername && usernameBlocked(check)) return;
     setBusy(true);
     setError("");
     try {
-      await setUsername(value);
+      if (needsUsername) await setUsername(value);
+      if (needsTerms) await acceptTerms();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -241,25 +257,20 @@ const UsernamePicker = () => {
   };
 
   return (
-    <Panel title="Choose a username">
+    <Panel title="Finish setting up">
       <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-fg-muted">Friends find you by your username, and it&apos;s your default nickname at the table.</p>
-        <Field label="Username" hint="3–20 letters, numbers, _ or .">
-          <input
-            className={inputClass}
-            required
-            minLength={3}
-            maxLength={20}
-            pattern="[A-Za-z0-9_.]+"
-            autoComplete="username"
-            autoFocus
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </Field>
+        {needsUsername && (
+          <>
+            <p className="text-sm text-fg-muted">
+              Friends find you by your username, and it&apos;s your default nickname at the table.
+            </p>
+            <UsernameField value={value} onChange={setValue} check={check} autoFocus />
+          </>
+        )}
+        {needsTerms && <TermsCheckbox checked={agree} onChange={setAgree} />}
         <ErrorNote message={error} />
-        <button type="submit" disabled={busy} className={primaryButtonClass}>
-          {busy ? "Saving…" : "Save username"}
+        <button type="submit" disabled={busy || (needsUsername && usernameBlocked(check))} className={primaryButtonClass}>
+          {busy ? "Saving…" : "Let's play"}
         </button>
       </form>
     </Panel>
@@ -267,15 +278,20 @@ const UsernamePicker = () => {
 };
 
 export default function Profile() {
-  const { user, status, signOut } = useAccount();
+  const { user, status, signOut, progress } = useAccount();
   const [stats, setStats] = useState(null);
+  const [hasPassword, setHasPassword] = useState(false);
   const [error, setError] = useState("");
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     if (status !== "ready") return;
     setError("");
     api("/me")
-      .then((d) => setStats(d.stats))
+      .then((d) => {
+        setStats(d.stats);
+        setHasPassword(!!d.user.hasPassword);
+      })
       .catch((e) => setError(e.message));
   }, [status, user?.id]);
 
@@ -300,9 +316,46 @@ export default function Profile() {
       subtitle={guest ? "You're playing as a guest. Your rounds still count." : "Your record across every game."}
     >
       <div className="space-y-4">
-        {!guest && !user.username && (
+        <AnimatePresence>
+          {deleted && guest && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              role="status"
+              className="flex items-center justify-between gap-3 rounded-2xl bg-surface-muted px-5 py-4 text-sm"
+            >
+              <span>Your account and everything in it was deleted. You&apos;re playing as a new guest.</span>
+              <button onClick={() => setDeleted(false)} aria-label="Dismiss" className="text-fg-subtle hover:text-fg">
+                ✕
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!guest && (!user.username || !user.termsAccepted) && (
           <motion.div {...fadeUp(0.05)}>
-            <UsernamePicker />
+            <FinishSetup user={user} />
+          </motion.div>
+        )}
+
+        {progress && (
+          <motion.div {...fadeUp(0.08)}>
+            <Panel
+              title="Level"
+              aside={
+                <Link href="/leaderboard" className="text-xs font-medium text-primary-text hover:underline">
+                  Leaderboard →
+                </Link>
+              }
+            >
+              <div className="flex items-center gap-4">
+                <LevelBadge level={progress.level} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <XpBar progress={progress} />
+                  <p className="mt-1.5 text-xs text-fg-subtle">{progress.xp.toLocaleString("en-US")} XP in total</p>
+                </div>
+              </div>
+            </Panel>
           </motion.div>
         )}
 
@@ -341,6 +394,12 @@ export default function Profile() {
             <button onClick={signOut} className="font-medium text-primary-text hover:underline">
               Sign out
             </button>
+          </motion.div>
+        )}
+
+        {!guest && (
+          <motion.div {...fadeUp(0.2)} className="pt-6">
+            <DeleteAccount user={user} hasPassword={hasPassword} onDeleted={() => setDeleted(true)} />
           </motion.div>
         )}
       </div>

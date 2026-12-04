@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import SiteFooter from "@/components/ui/SiteFooter";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { MotionConfig, motion } from "motion/react";
@@ -158,6 +159,8 @@ const HomePage = () => {
           <Link href="/rules" className="mt-10 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
             Read the full rules →
           </Link>
+
+          <SiteFooter className="mt-12" />
         </div>
       </main>
     </MotionConfig>

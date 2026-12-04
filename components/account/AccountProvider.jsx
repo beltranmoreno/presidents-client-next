@@ -1,10 +1,12 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { api, authClient, fetchAuthFeatures, getToken, googlePopup, setToken } from "@/utils/auth";
 import socket, { reconnectSocket } from "@/utils/socket";
+import WelcomeOverlay from "./WelcomeOverlay";
+import LevelUpOverlay from "./LevelUpOverlay";
 
 const AccountContext = createContext(null);
 
@@ -13,6 +15,7 @@ const toUser = (u) => ({
   name: u.name,
   username: u.displayUsername || u.username || null,
   isGuest: !!u.isAnonymous,
+  termsAccepted: !!u.termsAcceptedAt,
 });
 
 // The current session, signing in as a new guest if there's none. Calls made
@@ -55,6 +58,20 @@ export function AccountProvider({ children }) {
   const [friendsVersion, setFriendsVersion] = useState(0); // bumps when friends change
   const [online, setOnline] = useState({}); // userId -> bool, from live presence events
   const [features, setFeatures] = useState({ google: false, passwordReset: false });
+  const [welcome, setWelcome] = useState(null); // { kind: "new" | "back", user } while the welcome shows
+  const closeWelcome = useCallback(() => setWelcome(null), []);
+  const [progress, setProgress] = useState(null); // { xp, level, into, needed }
+  const [award, setAward] = useState(null); // XP from the latest round: { xp, breakdown, before, after, id }
+  const [levelUp, setLevelUp] = useState(null); // { from, to } while the celebration shows
+  const celebrated = useRef(new Set());
+  const closeLevelUp = useCallback(() => setLevelUp(null), []);
+  const clearAward = useCallback(() => setAward(null), []);
+  // Called by the results screen once the XP bar has filled past a level.
+  const celebrateLevelUp = useCallback((a) => {
+    if (!a || celebrated.current.has(a.id)) return;
+    celebrated.current.add(a.id);
+    setLevelUp({ from: a.before.level, to: a.after.level });
+  }, []);
 
   useEffect(() => {
     fetchAuthFeatures().then(setFeatures);
@@ -85,10 +102,12 @@ export function AccountProvider({ children }) {
   }, [loadSession]);
 
   const signUp = useCallback(
-    async ({ username, email, password }) => {
-      const { error } = await authClient.signUp.email({ email, password, name: username, username });
+    async ({ username, email, password, acceptTerms }) => {
+      const { error } = await authClient.signUp.email({ email, password, name: username, username, acceptTerms });
       if (error) throw new Error(errorMessage(error, "Could not create the account."));
-      return sessionChanged();
+      const u = await sessionChanged();
+      if (u) setWelcome({ kind: "new", user: u });
+      return u;
     },
     [sessionChanged]
   );
@@ -100,20 +119,35 @@ export function AccountProvider({ children }) {
         ? await authClient.signIn.email({ email: id, password })
         : await authClient.signIn.username({ username: id, password });
       if (error) throw new Error(errorMessage(error, "Wrong username or password."));
-      return sessionChanged();
+      const u = await sessionChanged();
+      if (u) setWelcome({ kind: "back", user: u });
+      return u;
     },
     [sessionChanged]
   );
 
   // Google, in a popup. Must run straight from a click (the popup opens before any await).
-  // The guest's rounds move to the Google account.
-  const signInGoogle = useCallback(async () => {
-    const guestToken = user?.isGuest ? getToken() : null;
-    const token = await googlePopup();
-    setToken(token);
-    if (guestToken) await api("/claim-guest", { method: "POST", body: { guestToken } }).catch(() => {});
-    return sessionChanged();
-  }, [user, sessionChanged]);
+  // The guest's rounds move to the Google account. acceptTerms: the player ticked the
+  // terms box first (on "Create account"); otherwise new Google accounts accept on the profile.
+  const signInGoogle = useCallback(
+    async ({ acceptTerms = false } = {}) => {
+      const guestToken = user?.isGuest ? getToken() : null;
+      const token = await googlePopup();
+      setToken(token);
+      if (guestToken) await api("/claim-guest", { method: "POST", body: { guestToken } }).catch(() => {});
+      if (acceptTerms) await api("/accept-terms", { method: "POST" }).catch(() => {});
+      const u = await sessionChanged();
+      // A Google account without a username was just made.
+      if (u) setWelcome({ kind: u.username ? "back" : "new", user: u });
+      return u;
+    },
+    [user, sessionChanged]
+  );
+
+  const acceptTerms = useCallback(async () => {
+    await api("/accept-terms", { method: "POST" });
+    return loadSession();
+  }, [loadSession]);
 
   // Email a reset link that opens /reset-password.
   const requestPasswordReset = useCallback(async (email) => {
@@ -140,12 +174,42 @@ export function AccountProvider({ children }) {
     [loadSession]
   );
 
+  // Permanently delete the account ({ password } or { confirm: username }), then
+  // carry on as a fresh guest.
+  const deleteAccount = useCallback(
+    async (confirmation) => {
+      await api("/delete-account", { method: "POST", body: confirmation });
+      setToken(null);
+      return sessionChanged();
+    },
+    [sessionChanged]
+  );
+
   // Back to a fresh guest.
   const signOut = useCallback(async () => {
     await authClient.signOut().catch(() => {});
     setToken(null);
     return sessionChanged();
   }, [sessionChanged]);
+
+  // Level progress for the signed-in player (guests too).
+  useEffect(() => {
+    if (status !== "ready" || !user) return;
+    api("/me")
+      .then((d) => setProgress(d.progress))
+      .catch(() => {});
+  }, [status, user]);
+
+  // XP after every round the player finishes.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const onXp = (a) => {
+      setAward({ ...a, id: `${Date.now()}-${Math.random()}` });
+      setProgress(a.after);
+    };
+    socket.on("xpAwarded", onXp);
+    return () => socket.off("xpAwarded", onXp);
+  }, [status]);
 
   // Signed-in players stay connected so friends see them online and can invite them.
   const isMember = status === "ready" && user && !user.isGuest;
@@ -199,6 +263,12 @@ export function AccountProvider({ children }) {
     requestPasswordReset,
     resetPassword,
     setUsername,
+    acceptTerms,
+    deleteAccount,
+    progress,
+    award,
+    clearAward,
+    celebrateLevelUp,
     refresh: loadSession,
     friendsVersion,
     online,
@@ -207,6 +277,8 @@ export function AccountProvider({ children }) {
   return (
     <AccountContext.Provider value={value}>
       {children}
+      <WelcomeOverlay welcome={welcome} onDone={closeWelcome} />
+      <LevelUpOverlay levelUp={levelUp} onDone={closeLevelUp} />
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-3">
         <AnimatePresence>
           {notices.map((n) => (

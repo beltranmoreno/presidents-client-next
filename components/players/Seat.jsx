@@ -2,6 +2,7 @@
 
 import React, { forwardRef, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import LevelBadge from "@/components/account/LevelBadge";
 
 const initials = (name = "?") =>
   name
@@ -100,6 +101,19 @@ const Seat = forwardRef(function Seat(
         >
           {player.isBot ? "🤖" : initials(player.name)}
         </div>
+
+        {/* Level (players with an account); pops when it goes up */}
+        {player.level && (
+          <motion.span
+            key={player.level}
+            initial={{ scale: 0, rotate: -30 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 500, damping: 14 }}
+            className="absolute -bottom-1 -left-2"
+          >
+            <LevelBadge level={player.level} size="sm" className="shadow" />
+          </motion.span>
+        )}
 
         {/* Card count badge */}
         {!finished && (

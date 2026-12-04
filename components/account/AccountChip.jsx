@@ -4,10 +4,11 @@ import Link from "next/link";
 import React from "react";
 import { motion } from "motion/react";
 import { useAccount } from "./AccountProvider";
+import LevelBadge from "./LevelBadge";
 
 // Top-right shortcut to the profile (and friends, once signed up).
 const AccountChip = () => {
-  const { user, status } = useAccount();
+  const { user, status, progress } = useAccount();
   if (status !== "ready" || !user) return null;
   return (
     <motion.div
@@ -15,6 +16,12 @@ const AccountChip = () => {
       animate={{ opacity: 1, y: 0 }}
       className="flex items-center gap-2"
     >
+      <Link
+        href="/leaderboard"
+        className="rounded-full px-3 py-1.5 text-sm font-medium text-fg-muted transition hover:bg-surface hover:text-fg"
+      >
+        Leaderboard
+      </Link>
       {!user.isGuest && (
         <Link
           href="/friends"
@@ -37,6 +44,7 @@ const AccountChip = () => {
         ) : (
           <span>{user.username ? `@${user.username}` : user.name}</span>
         )}
+        {progress && <LevelBadge level={progress.level} size="sm" className="-mr-1" />}
       </Link>
     </motion.div>
   );

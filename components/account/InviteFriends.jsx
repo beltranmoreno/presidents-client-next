@@ -12,7 +12,7 @@ const InviteFriends = () => {
   const { user, status, online, friendsVersion } = useAccount();
   const [friends, setFriends] = useState(null);
   const [sent, setSent] = useState({}); // userId -> "sending" | "sent" | error message
-  const member = status === "ready" && user && !user.isGuest && !!user.username;
+  const member = status === "ready" && user && !user.isGuest && !!user.username && user.termsAccepted;
 
   useEffect(() => {
     if (!member) return;

@@ -7,6 +7,7 @@ import PageShell, { fadeUp } from "@/components/ui/PageShell";
 import { ErrorNote, Panel, inputClass } from "@/components/ui/controls";
 import { useAccount } from "@/components/account/AccountProvider";
 import { api } from "@/utils/auth";
+import LevelBadge from "@/components/account/LevelBadge";
 
 const fmtPoints = (n) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -51,8 +52,8 @@ export default function Friends() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const member = status === "ready" && user && !user.isGuest && !!user.username;
-  const needsUsername = status === "ready" && user && !user.isGuest && !user.username;
+  const member = status === "ready" && user && !user.isGuest && !!user.username && user.termsAccepted;
+  const needsUsername = status === "ready" && user && !user.isGuest && !member;
 
   const load = useCallback(() => {
     api("/friends")
@@ -97,12 +98,12 @@ export default function Friends() {
             {status === "unavailable"
               ? "Accounts aren't available right now."
               : needsUsername
-              ? "Choose a username first: it's how friends find you."
+              ? "Finish setting up your account first: pick a username and accept the terms."
               : "Friends need an account. Your guest stats come with you."}
           </p>
           {status !== "unavailable" && (
             <Link href="/profile" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-fg hover:bg-primary-hover">
-              {needsUsername ? "Choose a username" : "Create an account"}
+              {needsUsername ? "Finish setting up" : "Create an account"}
             </Link>
           )}
         </Panel>
@@ -180,7 +181,10 @@ export default function Friends() {
                     <Row key={f.id}>
                       <Avatar name={f.username || f.name} online={isOnline(f)} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">@{f.username}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate font-medium">@{f.username}</span>
+                          {f.level && <LevelBadge level={f.level} size="sm" />}
+                        </span>
                         <span className="block text-xs text-fg-subtle">
                           {f.stats.rounds
                             ? `${f.stats.rounds} rounds · ${fmtPoints(f.stats.avgPoints)} avg · President ${f.stats.presidentRate}%`

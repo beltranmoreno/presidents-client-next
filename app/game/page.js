@@ -11,9 +11,11 @@ import Table from "@/components/table/Table";
 import Hand from "@/components/hand/Hand";
 import CopyButton from "@/components/buttons/CopyButton";
 import GameOverScreen from "@/components/GameOverScreen";
+import GameToast, { TOAST_MS } from "@/components/GameToast";
 import NavBar from "@/components/nav/NavBar";
 import ShareGame from "@/components/share/ShareGame";
 import InviteFriends from "@/components/account/InviteFriends";
+import { useAccount } from "@/components/account/AccountProvider";
 
 const RANK_LABEL = { Ace: "A", King: "K", Queen: "Q", Jack: "J" };
 
@@ -62,10 +64,10 @@ const Game = () => {
   const [connection, setConnection] = useState({ conStatus: "connecting", message: "Connecting..." });
   const toastId = useRef(0);
 
-  const pushToast = useCallback((message) => {
+  const pushToast = useCallback((message, type) => {
     const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+    setToasts((t) => [...t.slice(-3), { id, message, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
   }, []);
 
   useEffect(() => {
@@ -103,7 +105,7 @@ const Game = () => {
     };
     const onEvent = (event) => {
       // "The round is over!" is already obvious on screen.
-      if (event.message && event.type !== "round_end") pushToast(event.message);
+      if (event.message && event.type !== "round_end") pushToast(event.message, event.type);
       if (event.type === "skip") {
         setSkippedId(event.playerId);
         setTimeout(() => setSkippedId((id) => (id === event.playerId ? null : id)), 2500);
@@ -147,6 +149,11 @@ const Game = () => {
   }, [isMyTurn]);
 
   const phase = gameState?.phase;
+  // XP from this round (arrives just after it ends); forgotten when the next round starts.
+  const { award, clearAward } = useAccount() || {};
+  useEffect(() => {
+    if (phase && phase !== "round_over") clearAward?.();
+  }, [phase, clearAward]);
   const hasLeftovers = (gameState?.revealedHands?.length ?? 0) > 0;
   useEffect(() => {
     const was = prevPhase.current;
@@ -481,20 +488,10 @@ const Game = () => {
         </div>
 
         {/* Event toasts */}
-        <div className="fixed right-2 top-14 z-30 w-72 max-w-[calc(100vw-1rem)] space-y-2">
+        <div className="pointer-events-none fixed right-2 top-14 z-30 w-80 max-w-[calc(100vw-1rem)] space-y-2">
           <AnimatePresence initial={false}>
             {toasts.map((t) => (
-              <motion.div
-                key={t.id}
-                layout
-                initial={{ opacity: 0, x: 60, scale: 0.9 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 60 }}
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                className="rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning-soft-fg shadow-lg"
-              >
-                {t.message}
-              </motion.div>
+              <GameToast key={t.id} toast={t} />
             ))}
           </AnimatePresence>
         </div>
@@ -524,6 +521,7 @@ const Game = () => {
                   myPlayerId={myPlayerId}
                   round={gameState.round}
                   onPlayAgain={playAgain}
+                  award={award}
                 />
               </motion.div>
             </motion.div>
