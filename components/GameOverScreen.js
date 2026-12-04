@@ -159,7 +159,10 @@ const GameOverScreen = ({
           {standings.map((s) => (
             <div key={s.id} className="border-b py-1.5 text-sm last:border-none">
               <div className="flex justify-between">
-                <span>{s.name}</span>
+                <span className={s.forfeited ? "text-fg-subtle line-through" : ""}>
+                  {s.name}
+                  {s.forfeited && <span className="ml-1.5 text-[10px] font-semibold uppercase no-underline">left</span>}
+                </span>
                 <span className="text-fg-subtle">
                   {s.presidents ?? s.results.filter((t) => t === "President").length}× President ·{" "}
                   <b className="text-fg">{s.points}</b> pts
@@ -257,6 +260,11 @@ const MatchOver = ({ match, players, playAgainVotes, myPlayerId, onPlayAgain, aw
             <span className="min-w-0 flex-1 truncate font-semibold">
               {s.name}
               {s.id === myPlayerId && <span className="ml-1.5 text-xs font-medium text-primary-text">(you)</span>}
+              {s.forfeited && (
+                <span className="ml-1.5 rounded bg-danger-soft px-1 py-0.5 text-[10px] font-semibold uppercase text-danger-soft-fg">
+                  Forfeited
+                </span>
+              )}
             </span>
             <span className="text-xs text-fg-subtle">{s.presidents}× President</span>
             <span className="w-14 text-right font-bold tabular-nums">{s.points} pts</span>

@@ -2,7 +2,23 @@
 
 import React from "react";
 import { motion } from "motion/react";
-import { BrushCleaning, Crown, Flag, Flame, Info, Layers, Medal, Repeat, SkipForward, Spade, Star, Timer, Trophy } from "lucide-react";
+import {
+  BrushCleaning,
+  Crown,
+  Flag,
+  Flame,
+  Info,
+  Layers,
+  LogIn,
+  LogOut,
+  Medal,
+  Repeat,
+  SkipForward,
+  Spade,
+  Star,
+  Timer,
+  Trophy,
+} from "lucide-react";
 
 export const TOAST_MS = 4000;
 
@@ -17,6 +33,8 @@ const STYLES = {
   match_end: { Icon: Trophy, tint: "bg-gold/20 text-gold", bar: "bg-gold" },
   exchange_start: { Icon: Repeat, tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
   round_start: { Icon: Spade, tint: "bg-primary/15 text-primary-text", bar: "bg-primary" },
+  player_left: { Icon: LogOut, tint: "bg-danger/15 text-danger", bar: "bg-danger" },
+  player_back: { Icon: LogIn, tint: "bg-success/15 text-success", bar: "bg-success" },
 };
 const FALLBACK = { Icon: Info, tint: "bg-surface-muted text-fg-muted", bar: "bg-fg-subtle" };
 const SPECIAL = new Set(["level_up", "match_end"]);

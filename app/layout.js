@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AccountProvider } from "@/components/account/AccountProvider";
 import { themeScript } from "@/utils/themeScript";
+import { SITE_URL } from "@/utils/site";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -14,9 +15,20 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+const description = "The card game where going out first makes you President.";
+
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Presidents",
-  description: "The card game where going out first makes you President.",
+  description,
+  openGraph: {
+    title: "Presidents",
+    description,
+    siteName: "Presidents",
+    type: "website",
+    images: [{ url: "/og", width: 1200, height: 630, alt: "Presidents" }],
+  },
+  twitter: { card: "summary_large_image", title: "Presidents", description, images: ["/og"] },
 };
 
 export default function RootLayout({ children }) {

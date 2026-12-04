@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { useAccount } from "@/components/account/AccountProvider";
+import PlayingAs from "@/components/account/PlayingAs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -124,14 +125,7 @@ const CreateGame = () => {
           <motion.div {...fadeUp(0.1)}>
             <Panel>
               {member ? (
-                <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">
-                  {user.username[0].toUpperCase()}
-                </span>
-                <p className="text-sm text-fg-muted">
-                  Playing as <b className="text-fg">@{user.username}</b>
-                </p>
-              </div>
+                <PlayingAs user={user} />
               ) : (
                 <Field label="Your nickname">
                   <input

@@ -6,18 +6,18 @@ import socket from "@/utils/socket";
 import { cardKey, isTwoOfHearts, rankValue } from "@/utils/rules";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Card from "@/components/cards/Card";
-import Player from "@/components/players/Player";
 import Table from "@/components/table/Table";
 import Hand from "@/components/hand/Hand";
-import CopyButton from "@/components/buttons/CopyButton";
 import GameOverScreen from "@/components/GameOverScreen";
 import GameToast, { TOAST_MS } from "@/components/GameToast";
 import EmotePicker from "@/components/account/EmotePicker";
 import { matchLabel } from "@/utils/rules";
 import { Trophy } from "lucide-react";
 import NavBar from "@/components/nav/NavBar";
-import ShareGame from "@/components/share/ShareGame";
-import InviteFriends from "@/components/account/InviteFriends";
+import Lobby from "@/components/game/Lobby";
+import StartTransition from "@/components/game/StartTransition";
+import GameGoneModal from "@/components/game/GameGoneModal";
+import LeaveGameModal from "@/components/game/LeaveGameModal";
 import { useAccount } from "@/components/account/AccountProvider";
 
 const RANK_LABEL = { Ace: "A", King: "K", Queen: "Q", Jack: "J" };
@@ -66,6 +66,7 @@ const Game = () => {
   const phaseRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [connection, setConnection] = useState({ conStatus: "connecting", message: "Connecting..." });
+  const [lostGame, setLostGame] = useState(null); // why we couldn't rejoin, if we couldn't
   const toastId = useRef(0);
 
   const pushToast = useCallback((message, type) => {
@@ -88,8 +89,7 @@ const Game = () => {
         if (res?.error) {
           sessionStorage.removeItem("gameCode");
           sessionStorage.removeItem("playerId");
-          alert(res.error);
-          router.push("/");
+          setLostGame(res.error);
         }
       });
     };
@@ -150,7 +150,36 @@ const Game = () => {
   }, [router, pushToast]);
 
   // Nudge the player when their turn comes up: tab title + a short buzz on phones.
-  const isMyTurn = !!gameState && gameState.currentPlayerId === gameState.myPlayerId && gameState.phase !== "exchange";
+  const meNow = gameState?.players.find((p) => p.id === gameState.myPlayerId);
+  // Back after leaving: a bot plays my hand until the next round.
+  const botPlaysForMe = !!meNow?.standIn;
+  const isMyTurn =
+    !!gameState && !botPlaysForMe && gameState.currentPlayerId === gameState.myPlayerId && gameState.phase !== "exchange";
+
+  // What leaving would cost right now (the confirm dialog and the tab-close warning).
+  const midRound = !!gameState && ["playing", "exchange"].includes(gameState.phase) && !meNow?.finished && !botPlaysForMe;
+  const matchOpen = !!gameState?.match && !gameState.match.over && gameState.phase !== "waiting" && !botPlaysForMe;
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  useEffect(() => {
+    if (!midRound && !matchOpen) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = ""; // the browser shows its own "Leave site?" message
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [midRound, matchOpen]);
+
+  // Leave for good: free the seat (before the game starts) or hand it to a bot.
+  const leaveGame = useCallback(() => {
+    const done = () => {
+      sessionStorage.removeItem("gameCode");
+      sessionStorage.removeItem("playerId");
+      router.push("/");
+    };
+    if (!socket.connected) return done();
+    socket.timeout(3000).emit("leaveGame", {}, done);
+  }, [router]);
   useEffect(() => {
     if (!isMyTurn) return;
     navigator.vibrate?.(40);
@@ -167,6 +196,22 @@ const Game = () => {
   useEffect(() => {
     if (phase && phase !== "round_over") clearAward?.();
   }, [phase, clearAward]);
+  // "Everyone's here": from when the table fills until just after the first deal.
+  const startsIn = gameState?.startsIn ?? null;
+  const started = !!gameState?.gameStarted;
+  const [startDeadline, setStartDeadline] = useState(null);
+  const [startShown, setStartShown] = useState(false);
+  useEffect(() => {
+    if (startsIn == null) return;
+    setStartDeadline((d) => d ?? Date.now() + startsIn);
+    setStartShown(true);
+  }, [startsIn]);
+  useEffect(() => {
+    if (!started || !startShown) return;
+    const t = setTimeout(() => setStartShown(false), 500);
+    return () => clearTimeout(t);
+  }, [started, startShown]);
+
   const hasLeftovers = (gameState?.revealedHands?.length ?? 0) > 0;
   useEffect(() => {
     const was = prevPhase.current;
@@ -252,50 +297,50 @@ const Game = () => {
     ? `${window.location.origin}/join?gameCode=${encodeURIComponent(gameCode)}`
     : "";
 
-  if (!gameState) {
+  if (!gameState || lostGame) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-bg text-fg-muted">
-        <p>{connection.conStatus === "error" ? connection.message : "Loading game..."}</p>
+        {!lostGame && <p>{connection.conStatus === "error" ? connection.message : "Loading game..."}</p>}
+        {lostGame && <GameGoneModal message={lostGame} />}
       </div>
     );
   }
 
   const { myPlayerId } = gameState;
 
+  // Kept at the same place in both screens below, so it carries on over the switch.
+  const startOverlay = (
+    <AnimatePresence>
+      {startShown && startDeadline && (
+        <StartTransition
+          key="start"
+          players={gameState.players}
+          myPlayerId={gameState.myPlayerId}
+          deadline={startDeadline}
+          felt={cosmetics?.felt}
+          cardBack={cosmetics?.cardBack}
+        />
+      )}
+    </AnimatePresence>
+  );
+
   if (!gameState.gameStarted) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-bg space-y-4 px-6">
-        <div className="max-w-4xl w-full flex flex-col justify-start items-center my-2 mx-2">
-          <h2 className="text-2xl font-semibold text-center mb-6">Waiting for players to join...</h2>
-          <CopyButton copied={copied} onClick={handleCopyGameCode} text={gameCode} />
-          <div className="w-full bg-border h-px my-4"></div>
-          <p className="text-fg-muted">
-            Players Connected: {gameState.numPlayersConnected} / {gameState.numPlayersExpected}
-          </p>
-          <div className="mt-4 grid grid-cols-2 w-full gap-4">
-            <AnimatePresence>
-              {gameState.players.map((p) => (
-                <motion.div
-                  key={p.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.8, y: 12 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                >
-                  <Player player={p} iAmPlayer={p.id === myPlayerId} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-          <ShareGame link={shareLink} />
-          <InviteFriends />
-        </div>
-      </div>
+      <>
+        <Lobby
+          gameState={gameState}
+          gameCode={gameCode}
+          copied={copied}
+          onCopyCode={handleCopyGameCode}
+          shareLink={shareLink}
+          onLeave={leaveGame}
+        />
+        {startOverlay}
+      </>
     );
   }
 
-  const myTurn = gameState.currentPlayerId === myPlayerId;
+  const myTurn = gameState.currentPlayerId === myPlayerId && !botPlaysForMe;
   const exchanging = gameState.phase === "exchange";
   const pending = gameState.pendingExchange;
   const me = gameState.players.find((p) => p.id === myPlayerId);
@@ -305,11 +350,16 @@ const Game = () => {
   const label = (cards) =>
     Array.isArray(cards) ? cards.map((c) => `${RANK_LABEL[c.rank] || c.rank}${{ Hearts: "♥", Diamonds: "♦", Clubs: "♣", Spades: "♠" }[c.suit]}`).join(" ") : "";
   const roundOver = gameState.phase === "round_over";
-  const handActive = !roundOver && ((myTurn && !exchanging) || (exchanging && pending));
+  const handActive = !roundOver && !botPlaysForMe && ((myTurn && !exchanging) || (exchanging && pending));
   // My leftover cards leave my hand when they're thrown onto the table.
   const handCards = roundOver && endStage !== "landed" ? [] : gameState.myHand;
 
-  const waitingText = roundOver ? (
+  const waitingText = botPlaysForMe && !roundOver ? (
+    <>
+      <span className="font-semibold text-fg">A bot is playing your hand this round.</span> You take your seat back
+      next round.
+    </>
+  ) : roundOver ? (
     <>
       <span className="font-semibold text-fg">Round over!</span>{" "}
       {endStage === "results" ? "" : (
@@ -337,12 +387,21 @@ const Game = () => {
   );
 
   return (
+    <>
     <MotionConfig reducedMotion="user">
       {/* One screen tall: bar, table (fills what's left), then the hand dock. */}
       <div className="flex h-[100dvh] flex-col overflow-hidden bg-bg">
         <NavBar
           copyButton={{ copied, onClick: handleCopyGameCode, text: gameCode }}
           connectionStatus={connection}
+          onLeave={() => setLeaveOpen(true)}
+        />
+        <LeaveGameModal
+          open={leaveOpen}
+          midRound={midRound}
+          matchOpen={matchOpen}
+          onStay={() => setLeaveOpen(false)}
+          onLeave={leaveGame}
         />
 
         <div className="relative mx-auto w-full max-w-4xl min-h-0 flex-1">
@@ -573,6 +632,8 @@ const Game = () => {
         )}
       </div>
     </MotionConfig>
+    {startOverlay}
+    </>
   );
 };
 

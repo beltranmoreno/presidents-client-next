@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import PageShell, { fadeUp } from "@/components/ui/PageShell";
@@ -86,6 +86,10 @@ const AccountForm = () => {
   // /profile?mode=signin opens the sign-in tab (e.g. after resetting a password).
   const params = useSearchParams();
   const [mode, setMode] = useState(params.get("mode") === "signin" ? "signin" : "signup");
+  // ?next=/join?gameCode=… goes back there once signed in (from "Switch account").
+  const router = useRouter();
+  const nextPath = params.get("next");
+  const goNext = () => nextPath?.startsWith("/") && !nextPath.startsWith("//") && router.push(nextPath);
   const [form, setForm] = useState({ username: "", email: "", password: "", identifier: "" });
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
@@ -101,6 +105,7 @@ const AccountForm = () => {
     try {
       if (mode === "signup") await signUp({ ...form, acceptTerms: agree });
       else await signIn(form);
+      goNext();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -116,6 +121,7 @@ const AccountForm = () => {
     setError("");
     setBusy(true);
     signInGoogle({ acceptTerms: mode === "signup" && agree })
+      .then((u) => u?.username && goNext())
       .catch((err) => !err.cancelled && setError(err.message))
       .finally(() => setBusy(false));
   };

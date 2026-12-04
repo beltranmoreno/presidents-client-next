@@ -3,7 +3,7 @@ import Card from "@/components/cards/Card";
 import PageShell from "@/components/ui/PageShell";
 import Ladder from "@/components/ui/Ladder";
 import { Panel } from "@/components/ui/controls";
-import { Crown, House, Layers, Shuffle, Timer, Trophy } from "lucide-react";
+import { Crown, House, Layers, LogOut, Shuffle, Timer, Trophy } from "lucide-react";
 
 export const metadata = { title: "Rules · Presidents" };
 
@@ -104,6 +104,23 @@ export default function Rules() {
 
         <Section icon={<Timer size={16} />} title="Turn timer">
           <p>If your time runs out you automatically pass, or play your lowest card if you were leading.</p>
+        </Section>
+
+        <Section icon={<LogOut size={16} />} title="Leaving a game">
+          <p>
+            Lost your connection? Your seat is held for 60 seconds while your turns are played for you. Come back in time
+            and nothing counts against you.
+          </p>
+          <List>
+            <li>If you leave (or don&apos;t come back in time), a bot takes your seat.</li>
+            <li>Leaving in the middle of a round counts as Scum for that round, with no XP, and ends your President streak.</li>
+            <li>Leaving a match before it&apos;s decided forfeits it. Players who stay to the end earn a bonus.</li>
+            <li>
+              Your completion rate (games you stayed in to the end) shows on your profile and at the table after 5 games.
+              Below 80%, others see a warning.
+            </li>
+            <li>You can come back with the game link and take your seat back from the next round.</li>
+          </List>
         </Section>
 
         <Section icon={<House size={16} />} title="House rules">

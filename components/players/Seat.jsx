@@ -3,7 +3,7 @@
 import React, { forwardRef, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import LevelBadge from "@/components/account/LevelBadge";
-import { Bot } from "lucide-react";
+import { AlertTriangle, Bot } from "lucide-react";
 import { CardBack, EmoteIcon, FrameRing, Medal } from "@/components/account/CosmeticParts";
 
 const initials = (name = "?") =>
@@ -13,6 +13,25 @@ const initials = (name = "?") =>
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join("");
+
+// "Reconnecting 0:52": time left before a bot takes the seat of a player who dropped.
+const GraceCountdown = ({ msLeft }) => {
+  const [deadline] = useState(() => Date.now() + msLeft);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return (
+    <p className="mt-0.5 whitespace-nowrap rounded bg-warning-soft px-1 text-[10px] font-medium tabular-nums text-warning-soft-fg">
+      Reconnecting {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+    </p>
+  );
+};
+
+// Players who often leave games: shown below this share of games finished.
+export const LOW_COMPLETION = 80;
 
 // Ring that drains as the turn deadline approaches.
 const TimerRing = ({ deadline, totalSeconds }) => {
@@ -69,7 +88,10 @@ const Seat = forwardRef(function Seat(
   ref
 ) {
   const finished = player.finished;
-  const dim = finished || !player.connected;
+  // A bot playing for someone who left: shown as a bot, not as offline.
+  const botSeat = player.isBot || player.standIn;
+  const dim = finished || (!player.connected && !player.standIn);
+  const lowCompletion = player.completion && player.completion.rate < LOW_COMPLETION;
 
   return (
     <div style={style} className="absolute -translate-x-1/2 -translate-y-1/2 w-16 sm:w-24">
@@ -102,7 +124,7 @@ const Seat = forwardRef(function Seat(
               : "bg-surface text-fg border-border"
           }`}
         >
-          {player.isBot ? <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-label="Bot" /> : initials(player.name)}
+          {botSeat ? <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-label="Bot" /> : initials(player.name)}
         </div>
 
         {/* Level (players with an account); pops when it goes up */}
@@ -164,7 +186,7 @@ const Seat = forwardRef(function Seat(
             <Chip key="out" className="bg-gold text-black">{finished.title}</Chip>
           ) : player.passed ? (
             <Chip key="pass" className="bg-surface-muted text-fg-muted border border-border">Pass</Chip>
-          ) : isCurrent && player.isBot ? (
+          ) : isCurrent && botSeat ? (
             <Chip key="thinking" className="bg-surface text-fg border border-border">
               <ThinkingDots />
             </Chip>
@@ -177,9 +199,26 @@ const Seat = forwardRef(function Seat(
           isCurrent ? "bg-primary text-primary-fg" : "bg-surface/90 text-fg"
         }`}
       >
+        {lowCompletion && (
+          <AlertTriangle
+            size={11}
+            className="-mt-0.5 mr-0.5 inline text-warning"
+            aria-label={`Finishes ${player.completion.rate}% of games`}
+          >
+            <title>{`Finishes ${player.completion.rate}% of games`}</title>
+          </AlertTriangle>
+        )}
         {isMe ? "You" : player.name}
       </p>
-      {!player.connected && <p className="text-[10px] text-danger-soft-fg bg-danger-soft rounded px-1">offline</p>}
+      {player.standIn ? (
+        <p className="mt-0.5 whitespace-nowrap rounded bg-surface-muted px-1 text-[10px] font-medium text-fg-muted">
+          Bot playing
+        </p>
+      ) : player.graceLeft != null ? (
+        <GraceCountdown key={`${player.id}-grace`} msLeft={player.graceLeft} />
+      ) : (
+        !player.connected && <p className="text-[10px] text-danger-soft-fg bg-danger-soft rounded px-1">offline</p>
+      )}
     </motion.div>
     </div>
   );

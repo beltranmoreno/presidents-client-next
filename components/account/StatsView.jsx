@@ -41,6 +41,20 @@ const StatsView = ({ stats }) => {
         <Tile label="President" value={`${stats.presidentRate}%`} hint={`${stats.titles.President} time${stats.titles.President === 1 ? "" : "s"}`} />
         <Tile label="Streak" value={streak} hint="current" />
       </div>
+      {stats.completion && (
+        <div
+          className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${
+            stats.completion.rate < 80 ? "border-warning/50 bg-warning-soft text-warning-soft-fg" : "border-border bg-surface-muted"
+          }`}
+        >
+          <span className="text-2xl font-extrabold tabular-nums">{stats.completion.rate}%</span>
+          <span className="text-xs leading-snug">
+            <b>Completion rate.</b> You stayed to the end of {stats.completion.games - stats.completion.left} of{" "}
+            {stats.completion.games} games.{" "}
+            {stats.completion.rate < 80 ? "Other players see a warning next to your name." : "Shown to others at the table."}
+          </span>
+        </div>
+      )}
 
       <div>
         <h3 className="mb-2 text-sm font-semibold">Titles</h3>
