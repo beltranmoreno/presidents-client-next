@@ -36,6 +36,16 @@ const Preview = ({ slot, item, initial }) => {
   );
 };
 
+// Small lock in the corner of an item you haven't unlocked yet.
+const LockBadge = () => (
+  <span
+    aria-hidden
+    className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-fg/80 text-bg shadow"
+  >
+    <Lock size={11} strokeWidth={2.5} />
+  </span>
+);
+
 /*
   Pick your card back, table and frame from what you've unlocked; see which
   emotes you have. Locked items say how to get them.
@@ -81,11 +91,14 @@ const Customize = ({ user }) => {
               <li
                 key={item.id}
                 title={unlocked ? item.name : `${item.name} · ${requirement(item)}`}
-                className={`relative flex flex-col items-center gap-1 rounded-xl border border-border py-2.5 ${unlocked ? "" : "opacity-50"}`}
+                className={`relative flex flex-col items-center gap-1 rounded-xl border py-2.5 ${
+                  unlocked ? "border-border" : "border-dashed border-border"
+                }`}
               >
+                {!unlocked && <LockBadge />}
                 <EmoteIcon id={item.id} size={22} />
                 <span className="flex items-center gap-0.5 text-[10px] text-fg-subtle">
-                  {unlocked ? item.name : <><Lock size={9} /> {item.level}</>}
+                  {unlocked ? item.name : `Level ${item.level}`}
                 </span>
               </li>
             );
@@ -106,9 +119,8 @@ const Customize = ({ user }) => {
                     : "cursor-not-allowed border-dashed border-border"
                 }`}
               >
-                <span className={unlocked ? "" : "opacity-40 grayscale"}>
-                  <Preview slot={tab} item={item} initial={initial} />
-                </span>
+                {!unlocked && <LockBadge />}
+                <Preview slot={tab} item={item} initial={initial} />
                 <span className="text-xs font-semibold">{item.name}</span>
                 <span className="flex items-center gap-1 text-[10px] text-fg-subtle">
                   {active ? (

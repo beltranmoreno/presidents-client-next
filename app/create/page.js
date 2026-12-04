@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useAccount } from "@/components/account/AccountProvider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -77,11 +77,10 @@ const SeatPreview = ({ numPlayers, numBots, name }) => {
 
 const CreateGame = () => {
   const [name, setName] = useState("");
-  // Use the account's username as the default nickname.
-  const { user } = useAccount() || {};
-  useEffect(() => {
-    if (user && !user.isGuest && user.username) setName((n) => n || user.username);
-  }, [user]);
+  // Signed-in players play under their username; guests pick a nickname.
+  const { user, status } = useAccount() || {};
+  const member = !!(user && !user.isGuest && user.username);
+  const nickname = member ? user.username : name;
   const [numPlayers, setNumPlayers] = useState(4);
   const [numBots, setNumBots] = useState(0);
   const [botDifficulty, setBotDifficulty] = useState("medium");
@@ -104,7 +103,7 @@ const CreateGame = () => {
 
     socket.emit(
       "createGame",
-      { name: name.trim(), numPlayers, numBots, botDifficulty, options },
+      { name: nickname.trim(), numPlayers, numBots, botDifficulty, options },
       (response) => {
         setSubmitting(false);
         if (!response || response.error) {
@@ -121,25 +120,38 @@ const CreateGame = () => {
   return (
     <PageShell title="Create a game" subtitle="Set up the table, then share the code with your friends.">
       <form onSubmit={handleCreateGame} className="space-y-4">
-        <motion.div {...fadeUp(0.1)}>
-          <Panel>
-            <Field label="Your nickname">
-              <input
-                type="text"
-                placeholder="e.g. Jimmy"
-                required
-                maxLength={20}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-          </Panel>
-        </motion.div>
+        {status !== "loading" && (
+          <motion.div {...fadeUp(0.1)}>
+            <Panel>
+              {member ? (
+                <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">
+                  {user.username[0].toUpperCase()}
+                </span>
+                <p className="text-sm text-fg-muted">
+                  Playing as <b className="text-fg">@{user.username}</b>
+                </p>
+              </div>
+              ) : (
+                <Field label="Your nickname">
+                  <input
+                    type="text"
+                    placeholder="e.g. Jimmy"
+                    required
+                    maxLength={20}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              )}
+            </Panel>
+          </motion.div>
+        )}
 
         <motion.div {...fadeUp(0.15)}>
           <Panel title="Table">
-            <SeatPreview numPlayers={numPlayers} numBots={numBots} name={name} />
+            <SeatPreview numPlayers={numPlayers} numBots={numBots} name={nickname} />
             <div className="mt-5 space-y-4">
               <Stepper label="Players" hint="2 to 8, including you" value={numPlayers} min={2} max={8} onChange={setPlayers} />
               <Stepper
